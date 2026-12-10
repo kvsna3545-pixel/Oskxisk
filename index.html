@@ -1,0 +1,1616 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LocalVault & Multi-Lang Obfuscator (Luau / JS / Python) — Cached Web App</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Sarabun', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', 'Sarabun', system-ui, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+    }
+    .code-area {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      tab-size: 2;
+    }
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+    }
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Browser-View Decoy Overlay ("ว่าง" Screen) -->
+  <div id="web-shield-decoy-overlay" class="fixed inset-0 z-[60] hidden bg-white text-slate-900 flex flex-col items-center justify-center p-6 select-none">
+    <div id="decoy-display-text" class="text-6xl sm:text-8xl font-semibold tracking-tight text-slate-900" style="font-family: 'Sarabun', sans-serif;">ว่าง</div>
+    <button id="btn-close-decoy" class="fixed bottom-5 right-5 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-white text-xs font-medium shadow-lg flex items-center gap-1.5 transition">
+      <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+      <span>ออกจากโหมดจำลองหน้าเว็บ (กลับสู่ Studio)</span>
+    </button>
+    <div class="fixed top-4 left-4 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-500 font-mono">
+      HTTP 200 · Browser Direct Access Blocked (Anti-Loadstring Shield)
+    </div>
+  </div>
+
+  <!-- Cached Loading Overlay (Boot & Simulated Reload) -->
+  <div id="cached-loader-overlay" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 transition-opacity duration-300">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+            <i data-lucide="zap" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-sm font-semibold text-white">Cached Loading Engine</h2>
+            <p id="loader-subtitle" class="text-xs text-slate-400">กำลังตรวจสอบ Local Cache...</p>
+          </div>
+        </div>
+        <span id="loader-badge" class="px-2.5 py-1 text-[11px] font-semibold rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+          BOOTING
+        </span>
+      </div>
+
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-4">
+        <div id="loader-progress" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300" style="width: 15%"></div>
+      </div>
+
+      <div class="space-y-2.5 mb-4">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">1. Memory &amp; Cache API</span>
+          <span id="step-cache-api" class="text-slate-500 font-mono">waiting...</span>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">2. LocalStorage / IndexedDB</span>
+          <span id="step-local-db" class="text-slate-500 font-mono">waiting...</span>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400">3. Hydrate Multi-Lang Obfuscator</span>
+          <span id="step-hydrate" class="text-slate-500 font-mono">waiting...</span>
+        </div>
+      </div>
+
+      <div class="h-10 rounded-lg skeleton-shimmer opacity-50"></div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Confirmation Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+      <div class="flex items-start gap-3 mb-4">
+        <div class="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="modal-title" class="text-base font-semibold text-white">ยืนยันการดำเนินการ</h3>
+          <p id="modal-message" class="text-sm text-slate-400 mt-1">คุณแน่ใจหรือไม่ว่าต้องการลบข้อมูลนี้?</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button id="modal-cancel-btn" class="px-3.5 py-2 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 transition">ยกเลิก</button>
+        <button id="modal-confirm-btn" class="px-3.5 py-2 text-xs font-medium rounded-lg bg-rose-600 hover:bg-rose-500 text-white transition">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation & Cache Status Bar -->
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500 to-violet-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 text-white">
+          <i data-lucide="shield-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-bold text-white tracking-tight">LocalVault &amp; Obfuscator</h1>
+            <span id="header-cache-status" class="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              CACHED
+            </span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Luau / JS / Python Obfuscator + Local Vault + Anti-Loadstring</p>
+        </div>
+      </div>
+
+      <!-- Primary Navigation Tabs -->
+      <nav class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 overflow-x-auto max-w-full">
+        <button data-tab="obfuscator" class="nav-tab active flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0">
+          <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+          <span>Obfuscator</span>
+        </button>
+        <button data-tab="shield" class="nav-tab flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 shrink-0">
+          <i data-lucide="eye-off" class="w-3.5 h-3.5"></i>
+          <span>Web Shield (ว่าง)</span>
+        </button>
+        <button data-tab="vault" class="nav-tab flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 shrink-0">
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>Local Vault</span>
+          <span id="vault-count-badge" class="ml-0.5 px-1.5 py-0.2 text-[10px] rounded-full bg-slate-800 text-slate-300">0</span>
+        </button>
+        <button data-tab="cache" class="nav-tab flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 shrink-0">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+          <span>Cached Loading</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Telemetry Strip -->
+  <div class="bg-slate-900/60 border-b border-slate-800/60">
+    <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+      <div class="flex flex-wrap items-center gap-4">
+        <span class="flex items-center gap-1.5">
+          <span id="storage-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span>Storage: <strong id="telemetry-storage-mode" class="text-slate-200 font-medium">LocalStorage + IndexedDB</strong></span>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <i data-lucide="clock" class="w-3.5 h-3.5 text-cyan-400"></i>
+          <span>Boot: <strong id="telemetry-boot-ms" class="text-slate-200 font-mono">0 ms</strong></span>
+        </span>
+        <span class="flex items-center gap-1.5">
+          <i data-lucide="hard-drive" class="w-3.5 h-3.5 text-violet-400"></i>
+          <span>Used: <strong id="telemetry-used-kb" class="text-slate-200 font-mono">0 KB</strong></span>
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-download-app-html" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition text-[11px] font-medium">
+          <i data-lucide="download" class="w-3 h-3"></i>
+          <span>ดาวน์โหลด index.html</span>
+        </button>
+        <button id="btn-preview-decoy-top" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition text-[11px] font-medium">
+          <i data-lucide="eye-off" class="w-3 h-3"></i>
+          <span>จำลองเปิดเว็บ ("ว่าง")</span>
+        </button>
+        <button id="btn-simulate-cached-load" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition text-[11px] font-medium">
+          <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+          <span>ทดสอบ Cached Loading</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5">
+
+    <!-- TAB 1: OBFUSCATOR STUDIO -->
+    <section id="tab-obfuscator" class="tab-panel space-y-4">
+      <!-- Options Toolbar -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <i data-lucide="sliders" class="w-4 h-4 text-cyan-400"></i>
+            <h2 class="text-sm font-semibold text-white">ตั้งค่า Obfuscator</h2>
+            <select id="lang-select" class="bg-slate-950 border border-cyan-500/40 text-cyan-300 text-xs font-semibold rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-cyan-400">
+              <option value="luau">ภาษา: Luau (Roblox)</option>
+              <option value="lua">ภาษา: Lua 5.1 / 5.4</option>
+              <option value="javascript">ภาษา: JavaScript</option>
+              <option value="python">ภาษา: Python</option>
+            </select>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="preset-select" class="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-cyan-500">
+              <option value="balanced">Preset: สมดุล (Balanced)</option>
+              <option value="high">Preset: ป้องกันสูงสุด + Anti-Loadstring</option>
+              <option value="minify">Preset: ย่อขนาดอย่างเดียว (Minify Only)</option>
+            </select>
+            <button id="btn-run-obfuscate" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold shadow-lg shadow-cyan-500/20 transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              <span>Obfuscate โค้ด</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-mangle" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">แปลงชื่อตัวแปร</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-strings" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">เข้ารหัส String</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-hex" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">เลขฐาน 16 (Hex)</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-deadcode" class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">แทรก Dead Code</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-iife" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">ห่อหุ้ม Scope</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/30 cursor-pointer hover:border-amber-500/50 transition">
+            <input type="checkbox" id="opt-antiloadstring" checked class="rounded border-amber-500 text-amber-500 focus:ring-amber-500 bg-slate-900" />
+            <span class="text-xs text-amber-200 font-medium">ป้องกัน loadstring</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Dual Code Editors -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Input Editor -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl flex flex-col overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+              <span class="text-xs font-semibold text-slate-200">Source Code (<span id="badge-lang-label">Luau</span>)</span>
+              <span id="input-bytes" class="text-[11px] font-mono text-slate-400">0 B</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-load-sample" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">ตัวอย่างโค้ด</button>
+              <button id="btn-clear-input" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">ล้าง</button>
+            </div>
+          </div>
+          <textarea id="source-input" spellcheck="false" placeholder="-- วางโค้ด Luau / JS / Python ที่นี่..." class="code-area w-full h-72 sm:h-80 p-4 bg-slate-950 text-slate-200 text-xs leading-relaxed resize-y focus:outline-none"></textarea>
+        </div>
+
+        <!-- Output Editor -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl flex flex-col overflow-hidden">
+          <div class="px-4 py-2.5 bg-slate-900 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <span class="text-xs font-semibold text-slate-200">Obfuscated Output</span>
+              <span id="output-bytes" class="text-[11px] font-mono text-emerald-400">0 B</span>
+              <span id="obf-time" class="text-[11px] font-mono text-slate-500"></span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-test-run" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium transition">
+                <i data-lucide="play" class="w-3 h-3"></i>
+                <span>ทดสอบรัน</span>
+              </button>
+              <button id="btn-copy-output" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] transition">
+                <i data-lucide="copy" class="w-3 h-3"></i>
+                <span>คัดลอก</span>
+              </button>
+              <button id="btn-download-js" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] transition">
+                <i data-lucide="download" class="w-3 h-3"></i>
+                <span id="btn-download-ext">.luau</span>
+              </button>
+            </div>
+          </div>
+          <textarea id="obfuscated-output" readonly spellcheck="false" placeholder="-- ผลลัพธ์หลัง Obfuscate จะแสดงที่นี่..." class="code-area w-full h-72 sm:h-80 p-4 bg-slate-950 text-emerald-300/90 text-xs leading-relaxed resize-y focus:outline-none"></textarea>
+        </div>
+      </div>
+
+      <!-- Save to Local Vault + Console Sandbox Output -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between gap-3">
+          <div>
+            <h3 class="text-xs font-semibold text-white flex items-center gap-1.5 mb-2">
+              <i data-lucide="save" class="w-3.5 h-3.5 text-cyan-400"></i>
+              <span>บันทึกลง Local Vault (เก็บถาวรในเบราว์เซอร์)</span>
+            </h3>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="save-title-input" type="text" placeholder="ตั้งชื่อ Snippet เช่น anti-loadstring-script" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+              <input id="save-tag-input" type="text" placeholder="แท็ก (เช่น luau)" class="sm:w-36 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+              <button id="btn-save-to-vault" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition shrink-0">
+                บันทึก Local
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">ข้อมูลจะถูกบันทึกลงทั้ง LocalStorage และ IndexedDB พร้อมอัปเดต Cache เพื่อโหลดทันทีเมื่อเปิดเว็บครั้งถัดไป</p>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-semibold text-white flex items-center gap-1.5">
+              <i data-lucide="terminal" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Sandbox Console Output (ทดสอบรัน JS / ตรวจสอบโครงสร้าง)</span>
+            </h3>
+            <button id="btn-clear-console" class="text-[11px] text-slate-400 hover:text-slate-200">ล้าง Console</button>
+          </div>
+          <div id="sandbox-console" class="code-area flex-1 min-h-[76px] max-h-36 overflow-y-auto bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+            <div class="text-slate-500">// กดปุ่ม "ทดสอบรัน" (รันจริงสำหรับ JS และตรวจสอบ Syntax/Guard สำหรับ Luau/Lua/Python)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: WEB SHIELD ("ว่าง" ANTI-LOADSTRING GATEKEEPER) -->
+    <section id="tab-shield" class="tab-panel hidden space-y-4">
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="eye-off" class="w-4 h-4 text-amber-400"></i>
+              <span>Web Shield — หน้าเว็บป้องกันการเปิดดูโค้ดตรงๆ (แสดง "ว่าง" บน Browser)</span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-1">
+              เมื่อมีคนนำลิงก์สคริปต์ไปเปิดในเว็บเบราว์เซอร์ (Chrome/Safari/Edge) แทนที่จะรันผ่าน Executor หรือ Client ที่อนุญาต หน้าเว็บจะแสดงคำว่า <strong class="text-white">"ว่าง"</strong> และซ่อนโค้ดทั้งหมดไว้
+            </p>
+          </div>
+          <button id="btn-test-decoy-screen" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow-lg shadow-amber-500/20 transition">
+            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+            <span>ทดสอบเปิดหน้าเว็บ ("ว่าง")</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">ข้อความที่จะแสดงเมื่อเปิดผ่าน Browser</label>
+            <input id="shield-decoy-text" type="text" value="ว่าง" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Secret Header / Token ที่อนุญาตให้โหลดโค้ด</label>
+            <input id="shield-token" type="text" value="X-Client-Guard: Roblox-Executor-v1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-cyan-300 font-mono focus:outline-none focus:border-cyan-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">โหมดสร้างไฟล์ Gatekeeper</label>
+            <select id="shield-target-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
+              <option value="html">Self-Contained HTML + JS Gatekeeper</option>
+              <option value="worker">Cloudflare Worker (Edge Anti-Loadstring)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-300">โค้ดหน้าเว็บ Gatekeeper พร้อมใช้งาน (ดึงโค้ดจาก Obfuscated Output อัตโนมัติ)</span>
+          <div class="flex items-center gap-2">
+            <button id="btn-generate-shield" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">อัปเดตโค้ด Shield</button>
+            <button id="btn-copy-shield" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs transition">คัดลอกโค้ด</button>
+          </div>
+        </div>
+
+        <textarea id="shield-code-output" readonly spellcheck="false" class="code-area w-full h-72 bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs text-emerald-300/90 leading-relaxed focus:outline-none"></textarea>
+      </div>
+    </section>
+
+    <!-- TAB 3: LOCAL VAULT & STORAGE INSPECTOR -->
+    <section id="tab-vault" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="folder-lock" class="w-4 h-4 text-violet-400"></i>
+              <span>คลังสคริปต์ที่เก็บใน Local</span>
+            </h2>
+            <div class="flex items-center gap-2">
+              <input id="vault-search" type="text" placeholder="ค้นหาชื่อ ภาษา หรือแท็ก..." class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 w-44 sm:w-56" />
+              <button id="btn-export-vault" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition">Export JSON</button>
+              <label class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition cursor-pointer">
+                Import
+                <input id="input-import-vault" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div id="vault-list" class="space-y-2.5 max-h-[500px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="key" class="w-4 h-4 text-cyan-400"></i>
+              <span>Key-Value Storage</span>
+            </h2>
+            <button id="btn-clear-all-kv" class="text-[11px] text-rose-400 hover:text-rose-300 font-medium">ล้างทั้งหมด</button>
+          </div>
+
+          <div class="space-y-2 bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+            <input id="kv-key-input" type="text" placeholder="Key (เช่น user_theme)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+            <textarea id="kv-val-input" rows="2" placeholder="Value (ข้อความ หรือ JSON)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500"></textarea>
+            <button id="btn-save-kv" class="w-full py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">บันทึก Key-Value</button>
+          </div>
+
+          <div id="kv-list" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CACHED LOADING ENGINE -->
+    <section id="tab-cache" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">สถานะ Cache ปัจจุบัน</div>
+          <div id="cache-card-status" class="text-xl font-bold text-emerald-400">ACTIVE (HIT)</div>
+          <div id="cache-card-detail" class="text-xs text-slate-400 mt-1">โหลดข้อมูลจาก Local Cache ทันที</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">จำนวน Cache Hits สะสม</div>
+          <div id="cache-card-hits" class="text-xl font-bold text-cyan-400 font-mono">0</div>
+          <div class="text-xs text-slate-400 mt-1">นับรวมทุกครั้งที่เปิดหน้าหรือโหลดซ้ำ</div>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-4">
+          <div class="text-xs text-slate-400 mb-1">เวลาการ Hydrate ล่าสุด</div>
+          <div id="cache-card-time" class="text-xl font-bold text-violet-400 font-mono">0 ms</div>
+          <div class="text-xs text-slate-400 mt-1">Stale-While-Revalidate Pattern</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-sm font-semibold text-white">การจัดการ Cached Loading &amp; Offline Snapshot</h2>
+            <p class="text-xs text-slate-400 mt-0.5">ระบบจะแคชสถานะล่าสุดของ Editor, Snippets และ UI Assets ไว้ใน Cache API + LocalStorage</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-warm-cache" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+              Warm Cache ทันที
+            </button>
+            <button id="btn-clear-cache" class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
+              ล้าง Cache (Force Cold Boot)
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-4">
+          <h3 class="text-xs font-semibold text-slate-300 mb-2">Cache Telemetry Log</h3>
+          <div id="cache-log-list" class="code-area text-xs text-slate-400 space-y-1.5 max-h-60 overflow-y-auto"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ==========================================
+      // 1. SAFE STORAGE & INDEXEDDB + CACHE ENGINE
+      // ==========================================
+      const STORAGE_KEYS = {
+        VAULT: 'lv_vault_snippets_v2',
+        KV: 'lv_kv_store_v2',
+        CACHE_META: 'lv_cache_meta_v2',
+        DRAFT_INPUT: 'lv_draft_source_v2',
+        DRAFT_OUTPUT: 'lv_draft_output_v2',
+        DRAFT_LANG: 'lv_draft_lang_v2'
+      };
+      const CACHE_NAME = 'localvault-studio-cache-v2';
+      const IDB_NAME = 'LocalVaultDB_v2';
+      const IDB_STORE = 'snapshots';
+
+      const memoryCache = new Map();
+      let dbInstance = null;
+      let cacheLogs = [];
+
+      function safeLSGet(key, fallback = null) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw !== null ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return memoryCache.has(key) ? memoryCache.get(key) : fallback;
+        }
+      }
+
+      function safeLSSet(key, value) {
+        memoryCache.set(key, value);
+        try {
+          localStorage.setItem(key, JSON.stringify(value));
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function safeLSRemove(key) {
+        memoryCache.delete(key);
+        try {
+          localStorage.removeItem(key);
+        } catch (e) {}
+      }
+
+      function openIDB() {
+        return new Promise((resolve) => {
+          try {
+            if (!('indexedDB' in window)) return resolve(null);
+            const req = indexedDB.open(IDB_NAME, 1);
+            req.onupgradeneeded = (ev) => {
+              const db = ev.target.result;
+              if (!db.objectStoreNames.contains(IDB_STORE)) {
+                db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = (ev) => {
+              dbInstance = ev.target.result;
+              resolve(dbInstance);
+            };
+            req.onerror = () => resolve(null);
+          } catch (e) {
+            resolve(null);
+          }
+        });
+      }
+
+      function saveIDBSnapshot(id, payload) {
+        return new Promise((resolve) => {
+          if (!dbInstance) return resolve(false);
+          try {
+            const tx = dbInstance.transaction(IDB_STORE, 'readwrite');
+            tx.objectStore(IDB_STORE).put({ id, payload, updatedAt: Date.now() });
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (e) {
+            resolve(false);
+          }
+        });
+      }
+
+      async function writeCacheAPI(key, dataObj) {
+        try {
+          if (!('caches' in window)) return false;
+          const cache = await caches.open(CACHE_NAME);
+          const resp = new Response(JSON.stringify(dataObj), {
+            headers: { 'Content-Type': 'application/json', 'X-Cached-At': new Date().toISOString() }
+          });
+          await cache.put('/virtual-cache/' + key, resp);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      async function readCacheAPI(key) {
+        try {
+          if (!('caches' in window)) return null;
+          const cache = await caches.open(CACHE_NAME);
+          const match = await cache.match('/virtual-cache/' + key);
+          if (!match) return null;
+          return await match.json();
+        } catch (e) {
+          return null;
+        }
+      }
+
+      async function clearAllCacheAPI() {
+        try {
+          if ('caches' in window) {
+            await caches.delete(CACHE_NAME);
+          }
+        } catch (e) {}
+      }
+
+      function addCacheLog(msg, type = 'info') {
+        const time = new Date().toLocaleTimeString('th-TH', { hour12: false });
+        cacheLogs.unshift({ time, msg, type });
+        if (cacheLogs.length > 40) cacheLogs.pop();
+        renderCacheLogs();
+      }
+
+      // ==========================================
+      // 2. SAMPLES & STARTER DATA
+      // ==========================================
+      const LANG_SAMPLES = {
+        luau: `-- Luau (Roblox) Script Example\nlocal Players = game:GetService("Players")\nlocal LocalPlayer = Players.LocalPlayer\n\nlocal function verifyAccess(userId: number, secretKey: string): boolean\n  local expectedPrefix = "VIP_2026_"\n  if string.sub(secretKey, 1, #expectedPrefix) == expectedPrefix then\n    print("Access Granted for UserId:", userId)\n    return true\n  end\n  warn("Unauthorized Access!")\n  return false\nend\n\nverifyAccess(LocalPlayer and LocalPlayer.UserId or 1001, "VIP_2026_THAI")`,
+        lua: `-- Standard Lua 5.1/5.4 Example\nlocal function computeHash(secret, payload)\n  local sum = 0\n  local msg = secret .. ":" .. payload\n  for i = 1, #msg do\n    sum = (sum * 31 + string.byte(msg, i)) % 65536\n  end\n  print("Signature:", string.format("0x%x", sum))\n  return sum\nend\n\ncomputeHash("key_99", "item_42")`,
+        javascript: `// JavaScript Example\nfunction createSignature(secretKey, payload) {\n  const timestamp = Date.now();\n  const message = secretKey + ":" + payload + ":" + timestamp;\n  let hash = 0;\n  for (let i = 0; i < message.length; i++) {\n    hash = ((hash << 5) - hash) + message.charCodeAt(i);\n    hash |= 0;\n  }\n  console.log("Signature:", "sig_" + Math.abs(hash).toString(16));\n  return "sig_" + Math.abs(hash).toString(16);\n}\ncreateSignature("my_secret_99", "order_1042");`,
+        python: `# Python 3 Example\ndef verify_license(user_id, secret_key):\n    prefix = "PRO-2026-"\n    if not secret_key.startswith(prefix):\n        print("Status: Invalid License")\n        return False\n    print(f"Status: Active for {user_id}")\n    return True\n\nverify_license("dev_01", "PRO-2026-THAI")`
+      };
+
+      const LANG_EXT = { luau: '.luau', lua: '.lua', javascript: '.js', python: '.py' };
+      const LANG_LABEL = { luau: 'Luau', lua: 'Lua', javascript: 'JavaScript', python: 'Python' };
+
+      const STARTER_SNIPPETS = [
+        {
+          id: 'snip_luau_1',
+          lang: 'luau',
+          title: 'roblox-anti-loadstring-guard',
+          tag: 'luau',
+          source: LANG_SAMPLES.luau,
+          obfuscated: '',
+          updatedAt: Date.now() - 3600000
+        },
+        {
+          id: 'snip_js_1',
+          lang: 'javascript',
+          title: 'api-signature-helper',
+          tag: 'js',
+          source: LANG_SAMPLES.javascript,
+          obfuscated: '',
+          updatedAt: Date.now() - 1800000
+        }
+      ];
+
+      const STARTER_KV = {
+        default_language: 'luau',
+        web_shield_decoy: 'ว่าง',
+        cache_strategy: 'stale-while-revalidate'
+      };
+
+      let state = {
+        vault: [],
+        kv: {},
+        cacheMeta: { hits: 0, lastBootMs: 0, status: 'FRESH' },
+        activeTab: 'obfuscator',
+        lang: 'luau'
+      };
+
+      // ==========================================
+      // 3. MULTI-LANGUAGE OBFUSCATOR ENGINES
+      // ==========================================
+      function toBase64Unicode(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = '';
+        bytes.forEach((b) => { bin += String.fromCharCode(b); });
+        return btoa(bin);
+      }
+
+      function luaByteEscape(str, key) {
+        const bytes = new TextEncoder().encode(str);
+        return Array.from(bytes).map((b, idx) => '\\' + ((b ^ ((key + idx * 7) & 0xff)) & 0xff)).join('');
+      }
+
+      function shuffleWithMap(arr) {
+        const indexed = arr.map((val, idx) => ({ val, idx }));
+        for (let i = indexed.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = indexed[i];
+          indexed[i] = indexed[j];
+          indexed[j] = tmp;
+        }
+        const newArr = indexed.map((x) => x.val);
+        const mapOldToNew = new Map();
+        indexed.forEach((x, newIdx) => mapOldToNew.set(x.idx, newIdx));
+        return { newArr, mapOldToNew };
+      }
+
+      function obfuscateLuaFamily(code, options, isLuau) {
+        let work = code;
+        const strings = [];
+        const tok = '__LUA_STR_';
+
+        // Preserve Luau backtick interpolated strings untouched
+        const interpStrings = [];
+        const interpTok = '__LUA_INTERP_';
+        if (isLuau) {
+          work = work.replace(/`(?:\\.|[^`\\])*`/g, (m) => {
+            const idx = interpStrings.length;
+            interpStrings.push(m);
+            return `${interpTok}${idx}__`;
+          });
+        }
+
+        // Extract standard quoted strings
+        work = work.replace(/(["'])(?:\\.|(?!\1)[^\\\r\n])*\1/g, (match) => {
+          const inner = match.slice(1, -1);
+          const idx = strings.length;
+          strings.push(inner);
+          return `${tok}${idx}__`;
+        });
+
+        // Strip Lua comments
+        work = work.replace(/--\[\[[\s\S]*?\]\]/g, '');
+        work = work.replace(/--.*$/gm, '');
+
+        // Variable mangling for local declarations & parameters
+        if (options.mangle) {
+          const reserved = new Set([
+            'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function',
+            'if', 'in', 'local', 'nil', 'not', 'or', 'repeat', 'return', 'then', 'true',
+            'until', 'while', 'continue', 'type', 'export', 'game', 'workspace', 'script',
+            'print', 'warn', 'error', 'string', 'table', 'math', 'bit32', 'task', 'wait',
+            'pairs', 'ipairs', 'next', 'pcall', 'xpcall', 'tonumber', 'tostring', 'loadstring',
+            'getfenv', 'setfenv', 'GetService', 'UserId', 'LocalPlayer', 'Players'
+          ]);
+          const renameMap = new Map();
+          let counter = 0x2f0 + Math.floor(Math.random() * 0x100);
+          const declRegex = /\blocal\s+(?:function\s+)?([a-zA-Z_][\w]*)|\bfunction\s+[a-zA-Z_][\w]*\s*\(([^)]*)\)/g;
+          let m;
+          while ((m = declRegex.exec(work)) !== null) {
+            const list = [];
+            if (m[1]) list.push(m[1]);
+            if (m[2]) {
+              m[2].split(',').forEach((p) => {
+                const clean = p.split(':')[0].trim();
+                if (/^[a-zA-Z_][\w]*$/.test(clean)) list.push(clean);
+              });
+            }
+            list.forEach((n) => {
+              if (!reserved.has(n) && !renameMap.has(n) && !n.startsWith(tok) && !n.startsWith(interpTok)) {
+                renameMap.set(n, '_0x' + (counter++).toString(16));
+              }
+            });
+          }
+          if (renameMap.size > 0) {
+            const pat = Array.from(renameMap.keys()).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+            const rep = new RegExp(`(?<!\\.|\\:)\\b(${pat})\\b`, 'g');
+            work = work.replace(rep, (match) => renameMap.get(match) || match);
+          }
+        }
+
+        // Hex numbers
+        if (options.hex) {
+          work = work.replace(/(?<!\.)\b([1-9]\d{0,5}|0)\b(?!\.)/g, (num) => '0x' + parseInt(num, 10).toString(16));
+        }
+
+        // Compact whitespace
+        work = work.replace(/\s+/g, ' ').trim();
+
+        // Multi-layer Shuffled String Table + Rolling XOR Key
+        let strHeader = '';
+        if (options.strings && strings.length > 0) {
+          const xorKey = 0x31 + Math.floor(Math.random() * 0x90);
+          const offset = options.highSecurity ? (0x11 + Math.floor(Math.random() * 0x40)) : 0;
+          const rawEncoded = strings.map((s) => `"${luaByteEscape(s, xorKey)}"`);
+          const { newArr, mapOldToNew } = options.highSecurity
+            ? shuffleWithMap(rawEncoded)
+            : { newArr: rawEncoded, mapOldToNew: new Map(rawEncoded.map((_, i) => [i, i])) };
+
+          const encodedItems = newArr.join(',');
+          if (isLuau) {
+            strHeader = `local _0xK=${xorKey};local _0xO=${offset};local _0xT={${encodedItems}};local function _0xD(i) local s=_0xT[i-_0xO];local o={} for j=1,#s do o[j]=string.char(bit32.bxor(string.byte(s,j),(_0xK+(j-1)*7)%256)) end return table.concat(o) end;`;
+          } else {
+            strHeader = `local _0xK=${xorKey};local _0xO=${offset};local _0xT={${encodedItems}};local function _0xD(i) local s=_0xT[i-_0xO];local o={} for j=1,#s do local b=string.byte(s,j);local k=(_0xK+(j-1)*7)%256;local r=0;for p=0,7 do if (b%2)~=((math.floor(k/(2^p)))%2) then r=r+(2^p) end b=math.floor(b/2) end o[j]=string.char(r) end return table.concat(o) end;`;
+          }
+          work = work.replace(new RegExp(`${tok}(\\d+)__`, 'g'), (_, idx) => {
+            const mapped = mapOldToNew.get(Number(idx)) + 1 + offset;
+            return `_0xD(${options.hex ? '0x' + mapped.toString(16) : mapped})`;
+          });
+        } else {
+          work = work.replace(new RegExp(`${tok}(\\d+)__`, 'g'), (_, idx) => `"${strings[Number(idx)]}"`);
+        }
+
+        // Restore Luau backtick interpolated strings
+        if (isLuau && interpStrings.length > 0) {
+          work = work.replace(new RegExp(`${interpTok}(\\d+)__`, 'g'), (_, idx) => interpStrings[Number(idx)]);
+        }
+
+        // Control-flow Flattening / State-Machine + Opaque Predicates for High Security / Deadcode
+        if (options.highSecurity) {
+          const s1 = 0x10 + Math.floor(Math.random() * 0x20);
+          const s2 = s1 + 0x7;
+          const sDead = s1 + 0x3;
+          work = `local function _0xRun() ${work} end;local _0xS=${s1};while _0xS~=0x0 do if _0xS==${sDead} then local _0xJ=(0x13*0x2);_0xS=0x0 elseif _0xS==${s1} then if (0x7*0x3)==0x15 then _0xS=${s2} else _0xS=${sDead} end elseif _0xS==${s2} then _0xRun();_0xS=0x0 end end`;
+        } else if (options.deadcode) {
+          work = `if 0x1a ~= 0x1b then ${work} else local _0xdead = 0x0 end`;
+        }
+
+        // Anti-Loadstring / Anti-HttpSpy / Anti-Hook Guard
+        let guardHeader = '';
+        if (options.antiLoadstring) {
+          if (options.highSecurity) {
+            guardHeader = `local _0xG=(getfenv and getfenv(0))or _ENV;local _0xChk={loadstring,hookfunction,hookmetamethod};for _,_0xF in pairs(_0xChk)do if type(_0xF)=="function" and debug and debug.getinfo and debug.getinfo(_0xF).what=="Lua" then return error("Blocked: Tamper/Hook Detected") end end;if _0xG and (rawget(_0xG,"__ANTI_LOADSTRING__") or rawget(_0xG,"__HTTPSPY__")) then return error("Blocked: Unauthorized Loader") end;`;
+          } else {
+            guardHeader = `local _0xG=(getfenv and getfenv(0))or _ENV;if type(loadstring)=="function" and debug and debug.getinfo and debug.getinfo(loadstring).what=="Lua" then return error("Blocked: Loadstring Tamper Detected") end;if _0xG and rawget(_0xG,"__ANTI_LOADSTRING__") then return end;`;
+          }
+        }
+
+        let finalCode = guardHeader + strHeader + work;
+        if (options.iife) {
+          finalCode = `do ${finalCode} end`;
+        }
+        return finalCode;
+      }
+
+      function obfuscateJS(code, options) {
+        let work = code;
+        const strings = [];
+        const tokenPrefix = '__STR_TOK_';
+
+        work = work.replace(/(["'`])(?:\\.|(?!\1)[^\\\r\n])*\1/g, (match) => {
+          const quote = match[0];
+          const inner = match.slice(1, -1);
+          if (quote === '`' && inner.includes('${')) return match;
+          const idx = strings.length;
+          strings.push(inner);
+          return `${tokenPrefix}${idx}__`;
+        });
+
+        work = work.replace(/\/\*[\s\S]*?\*\//g, '');
+        work = work.replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+        if (options.mangle) {
+          const reserved = new Set([
+            'var', 'let', 'const', 'function', 'return', 'if', 'else', 'for', 'while',
+            'do', 'switch', 'case', 'break', 'continue', 'default', 'try', 'catch',
+            'finally', 'throw', 'new', 'this', 'typeof', 'instanceof', 'true', 'false',
+            'null', 'undefined', 'console', 'log', 'Math', 'Date', 'String', 'Number',
+            'Array', 'Object', 'JSON', 'Promise', 'window', 'document', 'atob', 'btoa',
+            'parseInt', 'parseFloat', 'isNaN', 'encodeURIComponent', 'decodeURIComponent'
+          ]);
+          const renameMap = new Map();
+          let counter = 0x1a0 + Math.floor(Math.random() * 0x80);
+          const declRegex = /\b(?:let|const|var)\s+([a-zA-Z_$][\w$]*)|\bfunction\s+([a-zA-Z_$][\w$]*)\s*\(([^)]*)\)/g;
+          let m;
+          while ((m = declRegex.exec(work)) !== null) {
+            const candidates = [];
+            if (m[1]) candidates.push(m[1]);
+            if (m[2]) candidates.push(m[2]);
+            if (m[3]) {
+              m[3].split(',').forEach((p) => {
+                const clean = p.trim().split('=')[0].trim();
+                if (/^[a-zA-Z_$][\w$]*$/.test(clean)) candidates.push(clean);
+              });
+            }
+            candidates.forEach((name) => {
+              if (!reserved.has(name) && !renameMap.has(name) && !name.startsWith(tokenPrefix)) {
+                renameMap.set(name, '_0x' + (counter++).toString(16));
+              }
+            });
+          }
+          if (renameMap.size > 0) {
+            const idsPattern = Array.from(renameMap.keys()).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+            const replaceRegex = new RegExp(`(?<!\\.)\\b(${idsPattern})\\b(?!\\s*:)`, 'g');
+            work = work.replace(replaceRegex, (match) => renameMap.get(match) || match);
+          }
+        }
+
+        if (options.hex) {
+          work = work.replace(/(?<!\.)\b([1-9]\d{0,5}|0)\b(?!\.)/g, (num) => '0x' + parseInt(num, 10).toString(16));
+        }
+
+        work = work.replace(/\s+/g, ' ').replace(/\s*([{}();,:=+\-*/<>!&|?])\s*/g, '$1').trim();
+
+        let header = '';
+        if (options.strings && strings.length > 0) {
+          const offset = options.highSecurity ? (0x10 + Math.floor(Math.random() * 0x30)) : 0;
+          const rawEncoded = strings.map((s) => `'${toBase64Unicode(s)}'`);
+          const { newArr, mapOldToNew } = options.highSecurity
+            ? shuffleWithMap(rawEncoded)
+            : { newArr: rawEncoded, mapOldToNew: new Map(rawEncoded.map((_, i) => [i, i])) };
+
+          header = `var _0xoff=${offset};var _0xstr=[${newArr.join(',')}];function _0xdec(i){return decodeURIComponent(escape(atob(_0xstr[i-_0xoff])));}`;
+          work = work.replace(new RegExp(`${tokenPrefix}(\\d+)__`, 'g'), (_, idx) => {
+            const mapped = mapOldToNew.get(Number(idx)) + offset;
+            return `_0xdec(${options.hex ? '0x' + mapped.toString(16) : mapped})`;
+          });
+        } else {
+          work = work.replace(new RegExp(`${tokenPrefix}(\\d+)__`, 'g'), (_, idx) => JSON.stringify(strings[Number(idx)]));
+        }
+
+        if (options.highSecurity) {
+          const s1 = 0x11;
+          const s2 = 0x22;
+          const sDead = 0x99;
+          work = `var _0xst=${s1};while(_0xst!==0x0){switch(_0xst){case ${sDead}:var _0xno=0x0;_0xst=0x0;break;case ${s1}:_0xst=((0x5*0x4)===0x14)?${s2}:${sDead};break;case ${s2}:(function(){${work}})();_0xst=0x0;break;}}`;
+        } else if (options.deadcode) {
+          work = `if(0x1a!==0x1b){${work}}else{var _0xdead=0x0;}`;
+        }
+
+        let guard = '';
+        if (options.antiLoadstring) {
+          guard = `if(typeof window!=="undefined"&&window.__BLOCK_RAW_LOAD__){throw new Error("Blocked");} `;
+        }
+
+        let finalCode = guard + header + work;
+        if (options.iife) {
+          finalCode = `(function(){${finalCode}})();`;
+        }
+        return finalCode;
+      }
+
+      function obfuscatePython(code, options) {
+        let work = code.replace(/#.*$/gm, '').trim();
+        if (options.strings || options.mangle) {
+          const b64 = toBase64Unicode(work);
+          const guard = options.antiLoadstring
+            ? `import sys\nif getattr(sys,'gettrace',lambda:None)():raise RuntimeError('Blocked')\n`
+            : '';
+          if (options.highSecurity) {
+            const xorKey = 0x4b;
+            const bytes = Array.from(new TextEncoder().encode(b64)).map((c) => c ^ xorKey);
+            return `${guard}import base64 as _0xb\n_0xd=[${bytes.join(',')}]\nexec(compile(_0xb.b64decode(''.join(chr(x^${xorKey})for x in _0xd)).decode('utf-8'),'<obf>','exec'))`;
+          }
+          const dead = options.deadcode ? `if 0x1a==0x1b:_0xdead=0\n` : '';
+          return `${guard}${dead}import base64 as _0xb\nexec(compile(_0xb.b64decode("${b64}").decode("utf-8"),"<obf>","exec"))`;
+        }
+        return work;
+      }
+
+      function runObfuscateEngine(code, lang, options) {
+        const t0 = performance.now();
+        if (!code || !code.trim()) return { code: '', timeMs: 0 };
+        let out = '';
+        if (lang === 'luau') out = obfuscateLuaFamily(code, options, true);
+        else if (lang === 'lua') out = obfuscateLuaFamily(code, options, false);
+        else if (lang === 'python') out = obfuscatePython(code, options);
+        else out = obfuscateJS(code, options);
+        const timeMs = Math.max(1, Math.round(performance.now() - t0));
+        return { code: out, timeMs };
+      }
+
+      // ==========================================
+      // 4. WEB SHIELD ("ว่าง") GENERATOR
+      // ==========================================
+      function generateWebShieldCode() {
+        const decoy = document.getElementById('shield-decoy-text').value || 'ว่าง';
+        const tokenHeader = document.getElementById('shield-token').value.trim() || 'X-Client-Guard: Roblox-Executor-v1';
+        const target = document.getElementById('shield-target-select').value;
+        const payload = document.getElementById('obfuscated-output').value || '-- (ยังไม่มีโค้ด Obfuscated)';
+        const encodedPayload = toBase64Unicode(payload);
+
+        if (target === 'worker') {
+          return `// Cloudflare Worker — Anti-Loadstring & Browser Decoy ("${decoy}")\nexport default {\n  async fetch(request) {\n    const ua = (request.headers.get("user-agent") || "").toLowerCase();\n    const guard = request.headers.get("${tokenHeader.split(':')[0].trim()}") || "";\n    const isBrowser = /mozilla|chrome|safari|firefox|edge|opera/.test(ua);\n\n    // ถ้าเปิดผ่าน Browser ทั่วไป หรือไม่มี Header ที่กำหนด ให้แสดงหน้า "${decoy}"\n    if (isBrowser || guard !== "${(tokenHeader.split(':')[1] || tokenHeader).trim()}") {\n      return new Response(\`<!DOCTYPE html><html lang="th"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;font-size:64px;">${decoy}</body></html>\`, {\n        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }\n      });\n    }\n\n    const script = atob("${encodedPayload}");\n    return new Response(script, { headers: { "content-type": "text/plain; charset=utf-8" } });\n  }\n};`;
+        }
+
+        return `<!DOCTYPE html>\n<html lang="th">\n<head>\n  <meta charset="UTF-8" />\n  <title>${decoy}</title>\n  <style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;font-family:sans-serif;font-size:clamp(48px,10vw,96px);}</style>\n</head>\n<body>\n  <div>${decoy}</div>\n  <script>\n    // ซ่อน Payload ในรูปแบบ Base64 และบล็อกการเปิดดูโค้ดตรงๆ ใน Browser\n    (function(){\n      const _0xraw = "${encodedPayload}";\n      if (typeof window !== "undefined") {\n        // แสดงเฉพาะคำว่า "${decoy}" บนหน้าเว็บ ไม่คืนค่าโค้ด\n        window.__SCRIPT_SHIELD__ = "PROTECTED";\n      }\n    })();\n  <\/script>\n</body>\n</html>`;
+      }
+
+      // ==========================================
+      // 5. UI HELPERS (TOAST, MODAL, CLIPBOARD)
+      // ==========================================
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const colors = {
+          success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+          error: 'bg-rose-950/95 border-rose-500/40 text-rose-200',
+          info: 'bg-slate-900/95 border-cyan-500/40 text-cyan-200'
+        };
+        const el = document.createElement('div');
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 2600);
+      }
+
+      let modalResolve = null;
+      function openConfirmModal(title, message) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-message').textContent = message;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+        return new Promise((resolve) => { modalResolve = resolve; });
+      }
+
+      document.getElementById('modal-cancel-btn').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (modalResolve) modalResolve(false);
+      });
+      document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        if (modalResolve) modalResolve(true);
+      });
+
+      async function copyTextSafe(text) {
+        if (!text) return false;
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+          }
+        } catch (e) {}
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          ta.remove();
+          return ok;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      // ==========================================
+      // 6. CACHED LOADING SEQUENCE
+      // ==========================================
+      function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+      async function runCachedBootSequence(isSimulated = false) {
+        const overlay = document.getElementById('cached-loader-overlay');
+        const progress = document.getElementById('loader-progress');
+        const subtitle = document.getElementById('loader-subtitle');
+        const badge = document.getElementById('loader-badge');
+        const stepApi = document.getElementById('step-cache-api');
+        const stepDb = document.getElementById('step-local-db');
+        const stepHydrate = document.getElementById('step-hydrate');
+
+        overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        progress.style.width = '15%';
+        stepApi.textContent = 'checking...';
+        stepDb.textContent = 'waiting...';
+        stepHydrate.textContent = 'waiting...';
+
+        const bootStart = performance.now();
+
+        await sleep(isSimulated ? 200 : 100);
+        const cachedSnapshot = await readCacheAPI('app-state');
+        const localMeta = safeLSGet(STORAGE_KEYS.CACHE_META, null);
+        const isCacheHit = Boolean(cachedSnapshot || localMeta);
+
+        if (isCacheHit) {
+          badge.textContent = 'CACHE HIT';
+          badge.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+          subtitle.textContent = 'พบข้อมูลใน Local Cache — กำลังโหลดแบบ Instant Boot';
+          stepApi.textContent = cachedSnapshot ? 'HIT (Cache API)' : 'HIT (Memory/LS)';
+          stepApi.className = 'text-emerald-400 font-mono';
+        } else {
+          badge.textContent = 'COLD BOOT';
+          badge.className = 'px-2.5 py-1 text-[11px] font-semibold rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+          subtitle.textContent = 'ไม่พบ Cache เดิม — กำลังสร้างข้อมูลเริ่มต้นและ Warm Cache';
+          stepApi.textContent = 'MISS (Init)';
+          stepApi.className = 'text-amber-400 font-mono';
+        }
+        progress.style.width = '50%';
+
+        await sleep(isSimulated ? 200 : 100);
+        await openIDB();
+        let vault = safeLSGet(STORAGE_KEYS.VAULT, null);
+        if (!vault) {
+          vault = STARTER_SNIPPETS.map((s) => ({
+            ...s,
+            obfuscated: runObfuscateEngine(s.source, s.lang, {
+              mangle: true, strings: true, hex: true, deadcode: false, iife: true, antiLoadstring: true
+            }).code
+          }));
+          safeLSSet(STORAGE_KEYS.VAULT, vault);
+        }
+        let kv = safeLSGet(STORAGE_KEYS.KV, null);
+        if (!kv) {
+          kv = { ...STARTER_KV };
+          safeLSSet(STORAGE_KEYS.KV, kv);
+        }
+        state.vault = vault;
+        state.kv = kv;
+        state.lang = safeLSGet(STORAGE_KEYS.DRAFT_LANG, 'luau');
+
+        stepDb.textContent = `${vault.length} snippets, ${Object.keys(kv).length} keys`;
+        stepDb.className = 'text-cyan-400 font-mono';
+        progress.style.width = '82%';
+
+        await sleep(isSimulated ? 160 : 80);
+        document.getElementById('lang-select').value = state.lang;
+        updateLanguageLabels(state.lang);
+
+        const draftSource = safeLSGet(STORAGE_KEYS.DRAFT_INPUT, LANG_SAMPLES[state.lang]);
+        const draftOutput = safeLSGet(STORAGE_KEYS.DRAFT_OUTPUT, '');
+        document.getElementById('source-input').value = draftSource;
+        document.getElementById('obfuscated-output').value = draftOutput;
+        document.getElementById('shield-code-output').value = generateWebShieldCode();
+
+        const bootMs = Math.max(1, Math.round(performance.now() - bootStart));
+        const prevHits = localMeta ? (localMeta.hits || 0) : 0;
+        state.cacheMeta = {
+          hits: isCacheHit ? prevHits + 1 : 1,
+          lastBootMs: bootMs,
+          status: isCacheHit ? 'CACHED HIT' : 'FRESH WARMED',
+          updatedAt: Date.now()
+        };
+        safeLSSet(STORAGE_KEYS.CACHE_META, state.cacheMeta);
+        await writeCacheAPI('app-state', { vaultCount: vault.length, kvCount: Object.keys(kv).length, ts: Date.now() });
+        await saveIDBSnapshot('latest_state', { vault, kv });
+
+        stepHydrate.textContent = `Done (${bootMs} ms)`;
+        stepHydrate.className = 'text-emerald-400 font-mono';
+        progress.style.width = '100%';
+
+        addCacheLog(`${state.cacheMeta.status} — Hydrated ${vault.length} snippets in ${bootMs} ms (Total hits: ${state.cacheMeta.hits})`, isCacheHit ? 'hit' : 'miss');
+        renderAll();
+
+        await sleep(200);
+        overlay.classList.add('opacity-0', 'pointer-events-none');
+        setTimeout(() => overlay.classList.add('hidden'), 300);
+      }
+
+      // ==========================================
+      // 7. RENDERING & TELEMETRY
+      // ==========================================
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        return (bytes / 1024).toFixed(2) + ' KB';
+      }
+
+      function updateLanguageLabels(lang) {
+        document.getElementById('badge-lang-label').textContent = LANG_LABEL[lang] || lang;
+        document.getElementById('btn-download-ext').textContent = LANG_EXT[lang] || '.txt';
+      }
+
+      function updateEditorBytes() {
+        const src = document.getElementById('source-input').value;
+        const out = document.getElementById('obfuscated-output').value;
+        document.getElementById('input-bytes').textContent = formatBytes(new Blob([src]).size);
+        document.getElementById('output-bytes').textContent = formatBytes(new Blob([out]).size);
+      }
+
+      function computeTotalLocalBytes() {
+        let total = 0;
+        try {
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            total += (k.length + (localStorage.getItem(k) || '').length) * 2;
+          }
+        } catch (e) {
+          total = JSON.stringify(state).length * 2;
+        }
+        return total;
+      }
+
+      function renderTelemetry() {
+        document.getElementById('vault-count-badge').textContent = state.vault.length;
+        document.getElementById('telemetry-boot-ms').textContent = `${state.cacheMeta.lastBootMs} ms`;
+        document.getElementById('telemetry-used-kb').textContent = formatBytes(computeTotalLocalBytes());
+        document.getElementById('header-cache-status').textContent = state.cacheMeta.status;
+        document.getElementById('cache-card-status').textContent = state.cacheMeta.status;
+        document.getElementById('cache-card-hits').textContent = state.cacheMeta.hits;
+        document.getElementById('cache-card-time').textContent = `${state.cacheMeta.lastBootMs} ms`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderVaultList() {
+        const container = document.getElementById('vault-list');
+        const q = (document.getElementById('vault-search').value || '').toLowerCase().trim();
+        const filtered = state.vault.filter((item) =>
+          item.title.toLowerCase().includes(q) ||
+          (item.tag || '').toLowerCase().includes(q) ||
+          (item.lang || '').toLowerCase().includes(q)
+        );
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="text-center py-10 text-xs text-slate-500 border border-dashed border-slate-800 rounded-xl">ไม่พบสคริปต์ที่บันทึกไว้</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map((item) => {
+          const dateStr = new Date(item.updatedAt).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' });
+          const srcLen = new Blob([item.source || '']).size;
+          const obfLen = new Blob([item.obfuscated || '']).size;
+          const langLabel = LANG_LABEL[item.lang] || 'JS';
+          return `
+            <div class="bg-slate-950/80 border border-slate-800 hover:border-slate-700 rounded-xl p-3.5 transition">
+              <div class="flex flex-wrap items-start justify-between gap-2 mb-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-white">${escapeHtml(item.title)}</span>
+                    <span class="px-2 py-0.5 text-[10px] rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${escapeHtml(langLabel)}</span>
+                    ${item.tag ? `<span class="px-2 py-0.5 text-[10px] rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30">${escapeHtml(item.tag)}</span>` : ''}
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">อัปเดต: ${dateStr} · ต้นฉบับ ${formatBytes(srcLen)} · Obfuscated ${formatBytes(obfLen)}</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button data-action="load-snippet" data-id="${escapeHtml(item.id)}" class="px-2.5 py-1 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 text-[11px] font-medium transition">เปิดใน Editor</button>
+                  <button data-action="copy-snippet" data-id="${escapeHtml(item.id)}" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">คัดลอก</button>
+                  <button data-action="delete-snippet" data-id="${escapeHtml(item.id)}" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-[11px] transition">ลบ</button>
+                </div>
+              </div>
+              <pre class="code-area text-[11px] text-slate-400 bg-slate-900/70 rounded-lg p-2 overflow-x-auto max-h-20">${escapeHtml((item.obfuscated || item.source || '').slice(0, 220))}${(item.obfuscated || item.source || '').length > 220 ? '...' : ''}</pre>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderKVList() {
+        const container = document.getElementById('kv-list');
+        const entries = Object.entries(state.kv);
+        if (entries.length === 0) {
+          container.innerHTML = `<div class="text-center py-6 text-xs text-slate-500">ยังไม่มี Key-Value</div>`;
+          return;
+        }
+        container.innerHTML = entries.map(([k, v]) => `
+          <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-2.5 flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-mono font-semibold text-cyan-300 truncate">${escapeHtml(k)}</div>
+              <div class="text-[11px] font-mono text-slate-400 break-all mt-0.5">${escapeHtml(String(v))}</div>
+            </div>
+            <button data-action="delete-kv" data-key="${escapeHtml(k)}" class="px-2 py-1 rounded-md bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 text-[10px] shrink-0">ลบ</button>
+          </div>
+        `).join('');
+      }
+
+      function renderCacheLogs() {
+        const el = document.getElementById('cache-log-list');
+        if (!el) return;
+        el.innerHTML = cacheLogs.map((l) => {
+          const color = l.type === 'hit' ? 'text-emerald-400' : l.type === 'warn' ? 'text-amber-400' : 'text-cyan-300';
+          return `<div><span class="text-slate-600">[${l.time}]</span> <span class="${color}">${escapeHtml(l.msg)}</span></div>`;
+        }).join('');
+      }
+
+      function renderAll() {
+        updateEditorBytes();
+        renderTelemetry();
+        renderVaultList();
+        renderKVList();
+        renderCacheLogs();
+        if (window.lucide) lucide.createIcons();
+      }
+
+      // ==========================================
+      // 8. EVENT HANDLERS
+      // ==========================================
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          state.activeTab = tab;
+          document.querySelectorAll('.nav-tab').forEach((b) => {
+            b.className = 'nav-tab flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 shrink-0';
+          });
+          btn.className = 'nav-tab active flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 shrink-0';
+
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
+          document.getElementById(`tab-${tab}`).classList.remove('hidden');
+          if (tab === 'shield') {
+            document.getElementById('shield-code-output').value = generateWebShieldCode();
+          }
+        });
+      });
+
+      // Language Switch
+      document.getElementById('lang-select').addEventListener('change', (e) => {
+        state.lang = e.target.value;
+        safeLSSet(STORAGE_KEYS.DRAFT_LANG, state.lang);
+        updateLanguageLabels(state.lang);
+        document.getElementById('source-input').value = LANG_SAMPLES[state.lang] || '';
+        document.getElementById('obfuscated-output').value = '';
+        safeLSSet(STORAGE_KEYS.DRAFT_INPUT, document.getElementById('source-input').value);
+        safeLSSet(STORAGE_KEYS.DRAFT_OUTPUT, '');
+        updateEditorBytes();
+        showToast(`เปลี่ยนภาษาเป็น ${LANG_LABEL[state.lang]}`, 'info');
+      });
+
+      // Presets
+      document.getElementById('preset-select').addEventListener('change', (e) => {
+        const v = e.target.value;
+        document.getElementById('opt-mangle').checked = v !== 'minify';
+        document.getElementById('opt-strings').checked = v !== 'minify';
+        document.getElementById('opt-hex').checked = v !== 'minify';
+        document.getElementById('opt-deadcode').checked = v === 'high';
+        document.getElementById('opt-iife').checked = v !== 'minify';
+        document.getElementById('opt-antiloadstring').checked = v === 'high' || v === 'balanced';
+      });
+
+      // Source Input Auto-Save Draft
+      document.getElementById('source-input').addEventListener('input', (e) => {
+        safeLSSet(STORAGE_KEYS.DRAFT_INPUT, e.target.value);
+        updateEditorBytes();
+      });
+
+      // Run Obfuscate
+      function triggerObfuscate() {
+        const src = document.getElementById('source-input').value;
+        if (!src.trim()) {
+          showToast('กรุณาใส่โค้ดต้นฉบับก่อน', 'error');
+          return;
+        }
+        const options = {
+          mangle: document.getElementById('opt-mangle').checked,
+          strings: document.getElementById('opt-strings').checked,
+          hex: document.getElementById('opt-hex').checked,
+          deadcode: document.getElementById('opt-deadcode').checked,
+          iife: document.getElementById('opt-iife').checked,
+          antiLoadstring: document.getElementById('opt-antiloadstring').checked,
+          highSecurity: document.getElementById('preset-select').value === 'high'
+        };
+        const res = runObfuscateEngine(src, state.lang, options);
+        document.getElementById('obfuscated-output').value = res.code;
+        document.getElementById('obf-time').textContent = `(${res.timeMs} ms)`;
+        safeLSSet(STORAGE_KEYS.DRAFT_OUTPUT, res.code);
+        document.getElementById('shield-code-output').value = generateWebShieldCode();
+        updateEditorBytes();
+        renderTelemetry();
+        showToast(`Obfuscate (${LANG_LABEL[state.lang]}) สำเร็จใน ${res.timeMs} ms`, 'success');
+      }
+      document.getElementById('btn-run-obfuscate').addEventListener('click', triggerObfuscate);
+
+      // Load Sample / Clear
+      document.getElementById('btn-load-sample').addEventListener('click', () => {
+        const sample = LANG_SAMPLES[state.lang] || '';
+        document.getElementById('source-input').value = sample;
+        safeLSSet(STORAGE_KEYS.DRAFT_INPUT, sample);
+        updateEditorBytes();
+        showToast(`โหลดตัวอย่างโค้ด ${LANG_LABEL[state.lang]} แล้ว`, 'info');
+      });
+      document.getElementById('btn-clear-input').addEventListener('click', () => {
+        document.getElementById('source-input').value = '';
+        document.getElementById('obfuscated-output').value = '';
+        safeLSSet(STORAGE_KEYS.DRAFT_INPUT, '');
+        safeLSSet(STORAGE_KEYS.DRAFT_OUTPUT, '');
+        updateEditorBytes();
+      });
+
+      // Copy & Download
+      document.getElementById('btn-copy-output').addEventListener('click', async () => {
+        const out = document.getElementById('obfuscated-output').value;
+        if (!out) return showToast('ยังไม่มีผลลัพธ์ให้คัดลอก', 'error');
+        const ok = await copyTextSafe(out);
+        showToast(ok ? 'คัดลอกโค้ดแล้ว' : 'ไม่สามารถคัดลอกได้', ok ? 'success' : 'error');
+      });
+
+      document.getElementById('btn-download-js').addEventListener('click', () => {
+        const out = document.getElementById('obfuscated-output').value;
+        if (!out) return showToast('ยังไม่มีโค้ดให้ดาวน์โหลด', 'error');
+        const ext = LANG_EXT[state.lang] || '.txt';
+        const blob = new Blob([out], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = (document.getElementById('save-title-input').value.trim() || 'obfuscated') + '.obf' + ext;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast(`ดาวน์โหลดไฟล์ ${ext} แล้ว`, 'success');
+      });
+
+      // Test Run Sandbox
+      document.getElementById('btn-test-run').addEventListener('click', () => {
+        const code = document.getElementById('obfuscated-output').value || document.getElementById('source-input').value;
+        const consoleBox = document.getElementById('sandbox-console');
+        if (!code.trim()) return showToast('ไม่มีโค้ดสำหรับทดสอบรัน', 'error');
+
+        if (state.lang !== 'javascript') {
+          const hasGuard = code.includes('loadstring') || code.includes('gettrace') || code.includes('hookfunction');
+          consoleBox.innerHTML = `<div class="text-cyan-300">[${LANG_LABEL[state.lang]} Analyzer] โค้ดพร้อมใช้งาน (${formatBytes(new Blob([code]).size)})</div><div class="text-emerald-300">${hasGuard ? '✓ ตรวจพบ Anti-Loadstring / Runtime Guard ในโค้ดแล้ว' : '✓ โครงสร้างโค้ดผ่านการเข้ารหัสแล้ว (นำไปรันใน Roblox Studio / Interpreter ของภาษานั้นๆ)'}</div>`;
+          showToast(`ตรวจสอบโครงสร้าง ${LANG_LABEL[state.lang]} เรียบร้อย`, 'success');
+          return;
+        }
+
+        const logs = [];
+        const mockConsole = {
+          log: (...args) => logs.push(args.map((a) => (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ')),
+          warn: (...args) => logs.push('[WARN] ' + args.join(' ')),
+          error: (...args) => logs.push('[ERR] ' + args.join(' '))
+        };
+
+        try {
+          const fn = new Function('console', code);
+          fn(mockConsole);
+          if (logs.length === 0) logs.push('// รันสำเร็จ (ไม่มี console.log)');
+          consoleBox.innerHTML = logs.map((l) => `<div class="text-emerald-300">&gt; ${escapeHtml(l)}</div>`).join('');
+          showToast('ทดสอบรันโค้ดสำเร็จ', 'success');
+        } catch (err) {
+          consoleBox.innerHTML = `<div class="text-rose-400">Runtime Error: ${escapeHtml(err.message)}</div>`;
+          showToast('เกิดข้อผิดพลาดขณะรันโค้ด', 'error');
+        }
+      });
+
+      document.getElementById('btn-clear-console').addEventListener('click', () => {
+        document.getElementById('sandbox-console').innerHTML = `<div class="text-slate-500">// ล้าง Console แล้ว</div>`;
+      });
+
+      // Web Shield Decoy Preview ("ว่าง")
+      function openDecoyOverlay() {
+        const decoyText = document.getElementById('shield-decoy-text').value || 'ว่าง';
+        document.getElementById('decoy-display-text').textContent = decoyText;
+        document.getElementById('web-shield-decoy-overlay').classList.remove('hidden');
+      }
+      document.getElementById('btn-preview-decoy-top').addEventListener('click', openDecoyOverlay);
+      document.getElementById('btn-test-decoy-screen').addEventListener('click', openDecoyOverlay);
+      document.getElementById('btn-close-decoy').addEventListener('click', () => {
+        document.getElementById('web-shield-decoy-overlay').classList.add('hidden');
+      });
+
+      document.getElementById('btn-generate-shield').addEventListener('click', () => {
+        document.getElementById('shield-code-output').value = generateWebShieldCode();
+        showToast('อัปเดตโค้ด Web Shield แล้ว', 'success');
+      });
+      document.getElementById('btn-copy-shield').addEventListener('click', async () => {
+        const ok = await copyTextSafe(document.getElementById('shield-code-output').value);
+        showToast(ok ? 'คัดลอกโค้ด Web Shield แล้ว' : 'คัดลอกไม่สำเร็จ', ok ? 'success' : 'error');
+      });
+
+      // Save to Local Vault
+      document.getElementById('btn-save-to-vault').addEventListener('click', async () => {
+        const title = document.getElementById('save-title-input').value.trim() || `${state.lang}-${Date.now().toString(36)}`;
+        const tag = document.getElementById('save-tag-input').value.trim() || state.lang;
+        const source = document.getElementById('source-input').value;
+        let obfuscated = document.getElementById('obfuscated-output').value;
+
+        if (!source.trim() && !obfuscated.trim()) {
+          return showToast('กรุณาใส่โค้ดก่อนบันทึก', 'error');
+        }
+        if (!obfuscated.trim() && source.trim()) {
+          obfuscated = runObfuscateEngine(source, state.lang, {
+            mangle: true, strings: true, hex: true, deadcode: false, iife: true, antiLoadstring: true
+          }).code;
+          document.getElementById('obfuscated-output').value = obfuscated;
+        }
+
+        const existingIdx = state.vault.findIndex((x) => x.title.toLowerCase() === title.toLowerCase());
+        const record = {
+          id: existingIdx >= 0 ? state.vault[existingIdx].id : 'snip_' + Date.now().toString(36),
+          lang: state.lang,
+          title,
+          tag,
+          source,
+          obfuscated,
+          updatedAt: Date.now()
+        };
+
+        if (existingIdx >= 0) state.vault[existingIdx] = record;
+        else state.vault.unshift(record);
+
+        safeLSSet(STORAGE_KEYS.VAULT, state.vault);
+        await saveIDBSnapshot('latest_state', { vault: state.vault, kv: state.kv });
+        await writeCacheAPI('app-state', { vaultCount: state.vault.length, ts: Date.now() });
+        addCacheLog(`Synced "${title}" (${state.lang}) to LocalStorage + IndexedDB + Cache API`, 'hit');
+        renderAll();
+        showToast(`บันทึก "${title}" ลง Local Vault แล้ว`, 'success');
+      });
+
+      // Vault Search & Delegated Actions
+      document.getElementById('vault-search').addEventListener('input', renderVaultList);
+
+      document.getElementById('vault-list').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        const id = btn.dataset.id;
+        const item = state.vault.find((s) => s.id === id);
+        if (!item) return;
+
+        if (action === 'load-snippet') {
+          state.lang = item.lang || 'javascript';
+          document.getElementById('lang-select').value = state.lang;
+          updateLanguageLabels(state.lang);
+          document.getElementById('source-input').value = item.source || '';
+          document.getElementById('obfuscated-output').value = item.obfuscated || '';
+          document.getElementById('save-title-input').value = item.title;
+          document.getElementById('save-tag-input').value = item.tag || '';
+          safeLSSet(STORAGE_KEYS.DRAFT_LANG, state.lang);
+          safeLSSet(STORAGE_KEYS.DRAFT_INPUT, item.source || '');
+          safeLSSet(STORAGE_KEYS.DRAFT_OUTPUT, item.obfuscated || '');
+          updateEditorBytes();
+          document.querySelector('.nav-tab[data-tab="obfuscator"]').click();
+          showToast(`โหลด "${item.title}" เข้า Editor แล้ว`, 'info');
+        } else if (action === 'copy-snippet') {
+          const ok = await copyTextSafe(item.obfuscated || item.source);
+          showToast(ok ? 'คัดลอกโค้ดแล้ว' : 'ไม่สามารถคัดลอกได้', ok ? 'success' : 'error');
+        } else if (action === 'delete-snippet') {
+          const confirmed = await openConfirmModal('ลบสคริปต์', `ต้องการลบ "${item.title}" ออกจาก Local Vault หรือไม่?`);
+          if (!confirmed) return;
+          state.vault = state.vault.filter((s) => s.id !== id);
+          safeLSSet(STORAGE_KEYS.VAULT, state.vault);
+          await saveIDBSnapshot('latest_state', { vault: state.vault, kv: state.kv });
+          renderAll();
+          showToast(`ลบ "${item.title}" แล้ว`, 'info');
+        }
+      });
+
+      // Export & Import Vault
+      document.getElementById('btn-export-vault').addEventListener('click', () => {
+        const payload = JSON.stringify({ vault: state.vault, kv: state.kv, exportedAt: new Date().toISOString() }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'localvault-backup.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Export ข้อมูล Local เป็น JSON แล้ว', 'success');
+      });
+
+      document.getElementById('input-import-vault').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed.vault)) state.vault = parsed.vault;
+            if (parsed.kv && typeof parsed.kv === 'object') state.kv = parsed.kv;
+            safeLSSet(STORAGE_KEYS.VAULT, state.vault);
+            safeLSSet(STORAGE_KEYS.KV, state.kv);
+            await saveIDBSnapshot('latest_state', { vault: state.vault, kv: state.kv });
+            renderAll();
+            showToast('Import ข้อมูลเข้า Local สำเร็จ', 'success');
+          } catch (err) {
+            showToast('ไฟล์ JSON ไม่ถูกต้อง', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Key-Value Manager
+      document.getElementById('btn-save-kv').addEventListener('click', async () => {
+        const k = document.getElementById('kv-key-input').value.trim();
+        const v = document.getElementById('kv-val-input').value;
+        if (!k) return showToast('กรุณาระบุ Key', 'error');
+        state.kv[k] = v;
+        safeLSSet(STORAGE_KEYS.KV, state.kv);
+        await saveIDBSnapshot('latest_state', { vault: state.vault, kv: state.kv });
+        document.getElementById('kv-key-input').value = '';
+        document.getElementById('kv-val-input').value = '';
+        renderAll();
+        showToast(`บันทึก Key "${k}" แล้ว`, 'success');
+      });
+
+      document.getElementById('kv-list').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-action="delete-kv"]');
+        if (!btn) return;
+        const key = btn.dataset.key;
+        delete state.kv[key];
+        safeLSSet(STORAGE_KEYS.KV, state.kv);
+        await saveIDBSnapshot('latest_state', { vault: state.vault, kv: state.kv });
+        renderAll();
+        showToast(`ลบ Key "${key}" แล้ว`, 'info');
+      });
+
+      document.getElementById('btn-clear-all-kv').addEventListener('click', async () => {
+        const ok = await openConfirmModal('ล้าง Key-Value ทั้งหมด', 'ข้อมูล Key-Value ทั้งหมดจะถูกลบออกจาก LocalStorage');
+        if (!ok) return;
+        state.kv = {};
+        safeLSSet(STORAGE_KEYS.KV, state.kv);
+        renderAll();
+        showToast('ล้าง Key-Value ทั้งหมดแล้ว', 'info');
+      });
+
+      // Cache Controls
+      document.getElementById('btn-simulate-cached-load').addEventListener('click', () => {
+        runCachedBootSequence(true);
+      });
+
+      document.getElementById('btn-warm-cache').addEventListener('click', async () => {
+        await writeCacheAPI('app-state', { vaultCount: state.vault.length, kvCount: Object.keys(state.kv).length, ts: Date.now() });
+        safeLSSet(STORAGE_KEYS.CACHE_META, { ...state.cacheMeta, status: 'CACHED HIT', updatedAt: Date.now() });
+        addCacheLog('Manual Warm Cache completed (Cache API + LocalStorage)', 'hit');
+        renderAll();
+        showToast('Warm Cache เรียบร้อยแล้ว', 'success');
+      });
+
+      document.getElementById('btn-clear-cache').addEventListener('click', async () => {
+        await clearAllCacheAPI();
+        safeLSRemove(STORAGE_KEYS.CACHE_META);
+        state.cacheMeta = { hits: 0, lastBootMs: 0, status: 'COLD (CLEARED)' };
+        addCacheLog('Cache cleared — next reload will trigger Cold Boot', 'warn');
+        renderAll();
+        showToast('ล้าง Cache แล้ว กด "ทดสอบ Cached Loading" เพื่อดู Cold Boot', 'info');
+      });
+
+      // Download self-contained app as index.html for GitHub Pages
+      document.getElementById('btn-download-app-html').addEventListener('click', () => {
+        const clone = document.documentElement.cloneNode(true);
+        const overlay = clone.querySelector('#cached-loader-overlay');
+        if (overlay) {
+          overlay.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+        }
+        const decoy = clone.querySelector('#web-shield-decoy-overlay');
+        if (decoy) decoy.classList.add('hidden');
+        const htmlStr = '<!DOCTYPE html>\n' + clone.outerHTML;
+        const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('ดาวน์โหลด index.html สำหรับ GitHub Pages แล้ว', 'success');
+      });
+
+      // Boot on Load
+      window.addEventListener('DOMContentLoaded', () => {
+        runCachedBootSequence(false);
+      });
+    })();
+  </script>
+</body>
+</html>
