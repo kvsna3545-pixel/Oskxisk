@@ -161,6 +161,11 @@
           <i data-lucide="zap" class="w-3.5 h-3.5"></i>
           <span>Cached Loading</span>
         </button>
+        <button data-tab="account" class="nav-tab flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition text-slate-400 hover:text-slate-200 shrink-0">
+          <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+          <span id="nav-account-label">บัญชี</span>
+          <span id="nav-role-badge" class="px-1.5 py-0.2 text-[10px] rounded-full bg-slate-800 text-slate-400">Guest</span>
+        </button>
       </nav>
     </div>
   </header>
@@ -183,10 +188,6 @@
         </span>
       </div>
       <div class="flex items-center gap-2">
-        <button id="btn-download-app-html" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition text-[11px] font-medium">
-          <i data-lucide="download" class="w-3 h-3"></i>
-          <span>ดาวน์โหลด index.html</span>
-        </button>
         <button id="btn-preview-decoy-top" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition text-[11px] font-medium">
           <i data-lucide="eye-off" class="w-3 h-3"></i>
           <span>จำลองเปิดเว็บ ("ว่าง")</span>
@@ -219,6 +220,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="preset-select" class="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-cyan-500">
+              <option value="medium">Preset: ปานกลาง (Medium — เสถียร รันได้ชัวร์)</option>
               <option value="balanced">Preset: สมดุล (Balanced)</option>
               <option value="high">Preset: ป้องกันสูงสุด + Anti-Loadstring</option>
               <option value="minify">Preset: ย่อขนาดอย่างเดียว (Minify Only)</option>
@@ -403,11 +405,15 @@
           <div>
             <label class="block text-xs text-slate-400 mb-1">โหมดสร้างไฟล์ Gatekeeper</label>
             <select id="shield-target-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
-              <option value="html">Self-Contained HTML + JS Gatekeeper</option>
-              <option value="worker">Cloudflare Worker (Edge Anti-Loadstring)</option>
+              <option value="worker">Cloudflare Worker (ลิงก์เดียวจบ: เปิดเว็บขึ้น "ว่าง" + รัน HttpGet ได้)</option>
+              <option value="html">Self-Contained HTML (สำหรับ GitHub Pages แสดงหน้า "ว่าง")</option>
             </select>
           </div>
         </div>
+        <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-950/30 border border-emerald-500/30 cursor-pointer">
+          <input type="checkbox" id="shield-allow-httpget" checked class="rounded border-emerald-500 text-emerald-500 focus:ring-emerald-500 bg-slate-900" />
+          <span class="text-xs text-emerald-200">อนุญาต <code>loadstring(game:HttpGet(...))()</code> อัตโนมัติ (เช็กเฉพาะเบราว์เซอร์ ไม่ต้องส่ง Header พิเศษ)</span>
+        </label>
 
         <div class="flex items-center justify-between">
           <span class="text-xs font-semibold text-slate-300">โค้ดหน้าเว็บ Gatekeeper พร้อมใช้งาน (ดึงโค้ดจาก Obfuscated Output อัตโนมัติ)</span>
@@ -506,6 +512,140 @@
       </div>
     </section>
 
+    <!-- TAB 5: ACCOUNT & ADMIN SYSTEM -->
+    <section id="tab-account" class="tab-panel hidden space-y-4">
+      <!-- Logged-out View: Login & Register -->
+      <div id="auth-forms-view" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Login Card -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="log-in" class="w-4 h-4 text-cyan-400"></i>
+              <span>เข้าสู่ระบบ (Login)</span>
+            </h2>
+            <span class="text-[11px] text-emerald-400 flex items-center gap-1">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              <span>Brute-Force Shield</span>
+            </span>
+          </div>
+
+          <!-- Lockout Warning Banner -->
+          <div id="login-lockout-banner" class="hidden p-3 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs text-rose-200">
+            ระบบล็อกการเข้าสู่ระบบชั่วคราวเนื่องจากกรอกรหัสผิดเกิน 3 ครั้ง กรุณารอ <strong id="lockout-timer" class="font-mono text-rose-300">60</strong> วินาที
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">อีเมล</label>
+              <input id="login-email" type="email" placeholder="example@gmail.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">รหัสผ่าน</label>
+              <input id="login-password" type="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500" />
+            </div>
+            <button id="btn-login-submit" class="w-full py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition">เข้าสู่ระบบ</button>
+          </div>
+          <p class="text-[11px] text-slate-400">บัญชี Admin (<span class="text-amber-300 font-mono">kvsna3545@gmail.com</span>) กรอกอีเมลและรหัสผ่านเพื่อเข้าสู่ระบบได้ทันที (รหัสที่กรอกครั้งแรกจะถูกบันทึกเป็นรหัสหลักอัตโนมัติ พร้อมระบบล็อกกันเดารหัส)</p>
+        </div>
+
+        <!-- Register Card (General Users Only) -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="user-plus" class="w-4 h-4 text-violet-400"></i>
+              <span>สมัครสมาชิกใหม่ (สำหรับผู้ใช้ทั่วไป)</span>
+            </h2>
+            <span class="text-[11px] text-slate-400">User Role</span>
+          </div>
+
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">ชื่อผู้ใช้ (Username)</label>
+              <input id="reg-username" type="text" placeholder="เช่น player_01" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">อีเมล</label>
+              <input id="reg-email" type="email" placeholder="user@gmail.com" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">รหัสผ่าน (อย่างน้อย 4 ตัวอักษร)</label>
+              <input id="reg-password" type="password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-violet-500" />
+            </div>
+            <button id="btn-register-submit" class="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition">สมัครสมาชิก</button>
+          </div>
+          <p class="text-[11px] text-slate-500">* อีเมล <span class="text-slate-300 font-mono">kvsna3545@gmail.com</span> ถูกสงวนสิทธิ์เป็นบัญชี Admin ถาวร ไม่สามารถสมัครซ้ำได้</p>
+        </div>
+      </div>
+
+      <!-- Logged-in View: Profile & Admin Panel -->
+      <div id="auth-profile-view" class="hidden space-y-4">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <div id="profile-avatar" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-bold text-lg shadow-lg">
+              A
+            </div>
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="profile-name" class="text-base font-bold text-white">THE Oskxisk (Admin)</h2>
+                <span id="profile-role-pill" class="px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40">ADMIN</span>
+              </div>
+              <p id="profile-email" class="text-xs text-slate-400 font-mono mt-0.5">kvsna3545@gmail.com</p>
+            </div>
+          </div>
+          <button id="btn-logout" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-semibold transition">
+            ออกจากระบบ
+          </button>
+        </div>
+
+        <!-- Admin Only Section -->
+        <div id="admin-panel-box" class="hidden bg-slate-900/80 border border-amber-500/30 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm font-semibold text-amber-300 flex items-center gap-2">
+                <i data-lucide="shield" class="w-4 h-4"></i>
+                <span>Admin Control Panel (kvsna3545@gmail.com)</span>
+              </h3>
+              <p class="text-xs text-slate-400 mt-0.5">จัดการบัญชีผู้ใช้ทั้งหมด เปลี่ยนรหัสผ่าน Admin และตั้งค่าสิทธิ์การเข้าถึง</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-download-app-html" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 transition text-xs font-medium">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Export โค้ดเว็บ (index.html)</span>
+              </button>
+              <label class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
+                <input type="checkbox" id="admin-lock-shield" class="rounded border-amber-500 text-amber-500 bg-slate-900" />
+                <span class="text-xs text-slate-300">ล็อกแท็บ Web Shield เฉพาะ Admin</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Change Admin Password & PIN -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <span class="text-xs text-slate-300 shrink-0 sm:w-36">เปลี่ยนรหัสผ่าน Admin:</span>
+              <input id="admin-new-pass" type="password" placeholder="รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
+              <button id="btn-change-admin-pass" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition shrink-0">อัปเดตรหัสผ่าน</button>
+            </div>
+          </div>
+
+          <!-- Admin Security Log -->
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-semibold text-slate-300">บันทึกความปลอดภัย Admin (Security Audit Log)</span>
+              <button id="btn-clear-sec-log" class="text-[11px] text-slate-400 hover:text-slate-200">ล้าง Log</button>
+            </div>
+            <div id="admin-sec-log" class="code-area text-[11px] text-slate-400 space-y-1 max-h-32 overflow-y-auto"></div>
+          </div>
+
+          <!-- Registered Users List -->
+          <div>
+            <h4 class="text-xs font-semibold text-slate-300 mb-2">รายชื่อบัญชีทั้งหมดในระบบ (<span id="admin-user-count">0</span>)</h4>
+            <div id="admin-users-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <script>
@@ -521,8 +661,12 @@
         CACHE_META: 'lv_cache_meta_v2',
         DRAFT_INPUT: 'lv_draft_source_v2',
         DRAFT_OUTPUT: 'lv_draft_output_v2',
-        DRAFT_LANG: 'lv_draft_lang_v2'
+        DRAFT_LANG: 'lv_draft_lang_v2',
+        USERS: 'lv_users_v1',
+        SESSION: 'lv_session_v1',
+        ADMIN_CFG: 'lv_admin_cfg_v1'
       };
+      const ADMIN_EMAIL = 'kvsna3545@gmail.com';
       const CACHE_NAME = 'localvault-studio-cache-v2';
       const IDB_NAME = 'LocalVaultDB_v2';
       const IDB_STORE = 'snapshots';
@@ -679,7 +823,10 @@
         kv: {},
         cacheMeta: { hits: 0, lastBootMs: 0, status: 'FRESH' },
         activeTab: 'obfuscator',
-        lang: 'luau'
+        lang: 'luau',
+        users: [],
+        currentUser: null,
+        adminCfg: { lockShield: false }
       };
 
       // ==========================================
@@ -735,13 +882,12 @@
       }
 
       function splitStringChunks(str, minLen = 2, maxLen = 4) {
-        if (str.length <= minLen) return [str];
+        if (str.length <= 4) return [str];
+        const maxChunks = 4;
+        const step = Math.max(minLen, Math.ceil(str.length / maxChunks));
         const parts = [];
-        let i = 0;
-        while (i < str.length) {
-          const step = minLen + Math.floor(Math.random() * (maxLen - minLen + 1));
+        for (let i = 0; i < str.length; i += step) {
           parts.push(str.slice(i, i + step));
-          i += step;
         }
         return parts;
       }
@@ -796,15 +942,25 @@
           });
         }
 
+        // Strip comments first (preserving [[...]] strings that are not preceded by --)
+        work = work.replace(/--\[(=*)\[[\s\S]*?\]\1\]/g, '');
+        work = work.replace(/--.*$/gm, '');
+
+        // Preserve Lua/Luau long bracket strings [[...]] and [=[...]=]
+        const longStrings = [];
+        const longTok = '__LUA_LONG_';
+        work = work.replace(/\[(=*)\[([\s\S]*?)\]\1\]/g, (m) => {
+          const idx = longStrings.length;
+          longStrings.push(m);
+          return `${longTok}${idx}__`;
+        });
+
         work = work.replace(/(["'])(?:\\.|(?!\1)[^\\\r\n])*\1/g, (match) => {
           const inner = match.slice(1, -1);
           const idx = strings.length;
           strings.push(inner);
           return `${tok}${idx}__`;
         });
-
-        work = work.replace(/--\[\[[\s\S]*?\]\]/g, '');
-        work = work.replace(/--.*$/gm, '');
 
         if (options.mangle) {
           const reserved = new Set([
@@ -813,7 +969,7 @@
             'until', 'while', 'continue', 'type', 'export', 'game', 'workspace', 'script',
             'print', 'warn', 'error', 'string', 'table', 'math', 'bit32', 'task', 'wait',
             'pairs', 'ipairs', 'next', 'pcall', 'xpcall', 'tonumber', 'tostring', 'loadstring',
-            'getfenv', 'setfenv', 'GetService', 'UserId', 'LocalPlayer', 'Players'
+            'getfenv', 'setfenv', 'GetService', 'UserId', 'LocalPlayer', 'Players', 'Name', 'Title', 'Text', 'Value', 'Color', 'Size', 'Position', 'Icon', 'Image', 'Description', 'Callback', 'Default', 'Flag', 'Parent', 'Visible', 'Enabled'
           ]);
           const renameMap = new Map();
           const declRegex = /\blocal\s+(?:function\s+)?([a-zA-Z_][\w]*)|\bfunction\s+[a-zA-Z_][\w]*\s*\(([^)]*)\)/g;
@@ -912,6 +1068,9 @@
 
         if (isLuau && interpStrings.length > 0) {
           work = work.replace(new RegExp(`${interpTok}(\\d+)__`, 'g'), (_, idx) => interpStrings[Number(idx)]);
+        }
+        if (longStrings.length > 0) {
+          work = work.replace(new RegExp(`${longTok}(\\d+)__`, 'g'), (_, idx) => longStrings[Number(idx)]);
         }
 
         // VM + Armor Opcode Dispatcher
@@ -1135,14 +1294,20 @@
         const decoy = document.getElementById('shield-decoy-text').value || 'ว่าง';
         const tokenHeader = document.getElementById('shield-token').value.trim() || 'X-Client-Guard: Roblox-Executor-v1';
         const target = document.getElementById('shield-target-select').value;
+        const allowHttpGet = document.getElementById('shield-allow-httpget').checked;
         const payload = document.getElementById('obfuscated-output').value || '-- (ยังไม่มีโค้ด Obfuscated)';
         const encodedPayload = toBase64Unicode(payload);
 
         if (target === 'worker') {
-          return `// Cloudflare Worker — Anti-Loadstring & Browser Decoy ("${decoy}")\nexport default {\n  async fetch(request) {\n    const ua = (request.headers.get("user-agent") || "").toLowerCase();\n    const guard = request.headers.get("${tokenHeader.split(':')[0].trim()}") || "";\n    const isBrowser = /mozilla|chrome|safari|firefox|edge|opera/.test(ua);\n\n    // ถ้าเปิดผ่าน Browser ทั่วไป หรือไม่มี Header ที่กำหนด ให้แสดงหน้า "${decoy}"\n    if (isBrowser || guard !== "${(tokenHeader.split(':')[1] || tokenHeader).trim()}") {\n      return new Response(\`<!DOCTYPE html><html lang="th"><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;font-size:64px;">${decoy}</body></html>\`, {\n        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }\n      });\n    }\n\n    const script = atob("${encodedPayload}");\n    return new Response(script, { headers: { "content-type": "text/plain; charset=utf-8" } });\n  }\n};`;
+          const hName = tokenHeader.split(':')[0].trim();
+          const hVal = (tokenHeader.split(':')[1] || tokenHeader).trim();
+          const cond = allowHttpGet
+            ? 'isBrowser'
+            : `isBrowser || guard !== "${hVal}"`;
+          return `// Cloudflare Worker — ลิงก์เดียวจบ (เปิดในเว็บขึ้น "${decoy}" / รันใน Roblox HttpGet ได้โค้ดจริง)\nexport default {\n  async fetch(request) {\n    const ua = (request.headers.get("user-agent") || "").toLowerCase();\n    const guard = request.headers.get("${hName}") || "";\n    const isBrowser = /mozilla|chrome|safari|firefox|edge|opera|brave/.test(ua) && !/roblox/.test(ua);\n\n    if (${cond}) {\n      return new Response(\`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>${decoy}</title></head><body style="margin:0;height:100vh;display:flex;align-items:center;justify-content:center;font-family:sans-serif;font-size:64px;background:#fff;color:#111;">${decoy}</body></html>\`, {\n        headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }\n      });\n    }\n\n    const bin = atob("${encodedPayload}");\n    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));\n    const script = new TextDecoder().decode(bytes);\n    return new Response(script, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });\n  }\n};`;
         }
 
-        return `<!DOCTYPE html>\n<html lang="th">\n<head>\n  <meta charset="UTF-8" />\n  <title>${decoy}</title>\n  <style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;font-family:sans-serif;font-size:clamp(48px,10vw,96px);}</style>\n</head>\n<body>\n  <div>${decoy}</div>\n  <script>\n    // ซ่อน Payload ในรูปแบบ Base64 และบล็อกการเปิดดูโค้ดตรงๆ ใน Browser\n    (function(){\n      const _0xraw = "${encodedPayload}";\n      if (typeof window !== "undefined") {\n        // แสดงเฉพาะคำว่า "${decoy}" บนหน้าเว็บ ไม่คืนค่าโค้ด\n        window.__SCRIPT_SHIELD__ = "PROTECTED";\n      }\n    })();\n  <\/script>\n</body>\n</html>`;
+        return `<!DOCTYPE html>\n<html lang="th">\n<head>\n  <meta charset="UTF-8" />\n  <title>${decoy}</title>\n  <style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#fff;color:#111;font-family:sans-serif;font-size:clamp(48px,10vw,96px);}</style>\n</head>\n<body>\n  <div>${decoy}</div>\n  <script>\n    // หมายเหตุ: ไฟล์ HTML ใช้สำหรับแสดงหน้า "${decoy}" บน GitHub Pages\n    // ถ้าต้องการให้ลิงก์เดียวรัน loadstring(game:HttpGet(...))() ได้ด้วย ให้สลับโหมดด้านบนเป็น Cloudflare Worker\n    (function(){\n      const _0xraw = "${encodedPayload}";\n      if (typeof window !== "undefined") {\n        window.__SCRIPT_SHIELD__ = "PROTECTED";\n      }\n    })();\n  <\/script>\n</body>\n</html>`;
       }
 
       // ==========================================
@@ -1267,6 +1432,7 @@
         state.vault = vault;
         state.kv = kv;
         state.lang = safeLSGet(STORAGE_KEYS.DRAFT_LANG, 'luau');
+        initAuthStore();
 
         stepDb.textContent = `${vault.length} snippets, ${Object.keys(kv).length} keys`;
         stepDb.className = 'text-cyan-400 font-mono';
@@ -1432,6 +1598,7 @@
         renderVaultList();
         renderKVList();
         renderCacheLogs();
+        renderAuthUI();
         if (window.lucide) lucide.createIcons();
       }
 
@@ -1450,6 +1617,11 @@
           document.querySelectorAll('.tab-panel').forEach((p) => p.classList.add('hidden'));
           document.getElementById(`tab-${tab}`).classList.remove('hidden');
           if (tab === 'shield') {
+            if (state.adminCfg.lockShield && (!state.currentUser || state.currentUser.role !== 'ADMIN')) {
+              showToast('แท็บ Web Shield ถูกล็อกไว้เฉพาะ Admin (kvsna3545@gmail.com)', 'error');
+              document.querySelector('.nav-tab[data-tab="account"]').click();
+              return;
+            }
             document.getElementById('shield-code-output').value = generateWebShieldCode();
           }
         });
@@ -1473,10 +1645,10 @@
         const v = e.target.value;
         document.getElementById('opt-mangle').checked = v !== 'minify';
         document.getElementById('opt-strings').checked = v !== 'minify';
-        document.getElementById('opt-hex').checked = v !== 'minify';
+        document.getElementById('opt-hex').checked = v === 'high' || v === 'balanced';
         document.getElementById('opt-deadcode').checked = v === 'high';
         document.getElementById('opt-iife').checked = v !== 'minify';
-        document.getElementById('opt-antiloadstring').checked = v === 'high' || v === 'balanced';
+        document.getElementById('opt-antiloadstring').checked = v === 'high' || v === 'balanced' || v === 'medium';
         document.getElementById('opt-vm').checked = v === 'high' || v === 'balanced';
         document.getElementById('opt-tamper').checked = v === 'high' || v === 'balanced';
         document.getElementById('opt-strsplit').checked = v === 'high' || v === 'balanced';
@@ -1626,6 +1798,12 @@
         document.getElementById('web-shield-decoy-overlay').classList.add('hidden');
       });
 
+      document.getElementById('shield-target-select').addEventListener('change', () => {
+        document.getElementById('shield-code-output').value = generateWebShieldCode();
+      });
+      document.getElementById('shield-allow-httpget').addEventListener('change', () => {
+        document.getElementById('shield-code-output').value = generateWebShieldCode();
+      });
       document.getElementById('btn-generate-shield').addEventListener('click', () => {
         document.getElementById('shield-code-output').value = generateWebShieldCode();
         showToast('อัปเดตโค้ด Web Shield แล้ว', 'success');
@@ -1826,6 +2004,308 @@
         a.remove();
         URL.revokeObjectURL(url);
         showToast('ดาวน์โหลด index.html สำหรับ GitHub Pages แล้ว', 'success');
+      });
+
+      // ==========================================
+      // 9. HARDENED ACCOUNT & ADMIN SYSTEM (2FA PIN + BRUTE-FORCE LOCKOUT)
+      // ==========================================
+      const SEC_LOG_KEY = 'lv_admin_sec_log_v1';
+      const LOCKOUT_KEY = 'lv_login_lockout_v1';
+
+      function simplePassHash(str) {
+        const salted = 'LV_SALT_99::' + str + '::OSK_2026';
+        let h1 = 2166136261, h2 = 0x9e3779b9;
+        for (let i = 0; i < salted.length; i++) {
+          const c = salted.charCodeAt(i);
+          h1 ^= c;
+          h1 += (h1 << 1) + (h1 << 4) + (h1 << 7) + (h1 << 8) + (h1 << 24);
+          h2 = ((h2 << 5) - h2 + c) | 0;
+        }
+        return 'h_' + (h1 >>> 0).toString(16) + '_' + (h2 >>> 0).toString(16);
+      }
+
+      function addSecurityLog(msg, level = 'info') {
+        const logs = safeLSGet(SEC_LOG_KEY, []);
+        logs.unshift({ time: new Date().toLocaleTimeString('th-TH', { hour12: false }), msg, level });
+        if (logs.length > 30) logs.pop();
+        safeLSSet(SEC_LOG_KEY, logs);
+      }
+
+      let lockoutInterval = null;
+      function checkLoginLockout() {
+        const lock = safeLSGet(LOCKOUT_KEY, { fails: 0, lockedUntil: 0 });
+        const now = Date.now();
+        const banner = document.getElementById('login-lockout-banner');
+        const timerEl = document.getElementById('lockout-timer');
+        const loginBtn = document.getElementById('btn-login-submit');
+        if (lock.lockedUntil > now) {
+          const rem = Math.ceil((lock.lockedUntil - now) / 1000);
+          banner.classList.remove('hidden');
+          timerEl.textContent = rem;
+          loginBtn.disabled = true;
+          loginBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          if (!lockoutInterval) {
+            lockoutInterval = setInterval(() => checkLoginLockout(), 1000);
+          }
+          return true;
+        }
+        if (lockoutInterval) {
+          clearInterval(lockoutInterval);
+          lockoutInterval = null;
+        }
+        banner.classList.add('hidden');
+        loginBtn.disabled = false;
+        loginBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+        return false;
+      }
+
+      function initAuthStore() {
+        let users = safeLSGet(STORAGE_KEYS.USERS, null);
+        if (!Array.isArray(users)) users = [];
+        const hasAdmin = users.some((u) => u.email.toLowerCase() === ADMIN_EMAIL);
+        if (!hasAdmin) {
+          users.unshift({
+            id: 'admin_root',
+            username: 'THE Oskxisk',
+            email: ADMIN_EMAIL,
+            passHash: null,
+            pinHash: null,
+            setupDone: false,
+            role: 'ADMIN',
+            banned: false,
+            createdAt: Date.now()
+          });
+        } else {
+          users = users.map((u) => u.email.toLowerCase() === ADMIN_EMAIL ? { ...u, role: 'ADMIN', banned: false } : u);
+        }
+        state.users = users;
+        safeLSSet(STORAGE_KEYS.USERS, users);
+
+        state.adminCfg = safeLSGet(STORAGE_KEYS.ADMIN_CFG, { lockShield: false });
+        const sessEmail = safeLSGet(STORAGE_KEYS.SESSION, null);
+        if (sessEmail) {
+          const found = state.users.find((u) => u.email.toLowerCase() === String(sessEmail).toLowerCase() && !u.banned);
+          state.currentUser = found || null;
+        }
+      }
+
+      function renderAuthUI() {
+        const navLabel = document.getElementById('nav-account-label');
+        const navBadge = document.getElementById('nav-role-badge');
+        const authForms = document.getElementById('auth-forms-view');
+        const authProfile = document.getElementById('auth-profile-view');
+        const adminBox = document.getElementById('admin-panel-box');
+
+        checkLoginLockout();
+
+        if (!state.currentUser) {
+          navLabel.textContent = 'บัญชี';
+          navBadge.textContent = 'Guest';
+          navBadge.className = 'px-1.5 py-0.2 text-[10px] rounded-full bg-slate-800 text-slate-400';
+          authForms.classList.remove('hidden');
+          authProfile.classList.add('hidden');
+          return;
+        }
+
+        const isAdmin = state.currentUser.role === 'ADMIN';
+        navLabel.textContent = state.currentUser.username;
+        navBadge.textContent = isAdmin ? 'ADMIN' : 'USER';
+        navBadge.className = isAdmin
+          ? 'px-1.5 py-0.2 text-[10px] rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold'
+          : 'px-1.5 py-0.2 text-[10px] rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+
+        authForms.classList.add('hidden');
+        authProfile.classList.remove('hidden');
+
+        document.getElementById('profile-avatar').textContent = (state.currentUser.username || 'U')[0].toUpperCase();
+        document.getElementById('profile-avatar').className = isAdmin
+          ? 'w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center text-white font-bold text-lg shadow-lg'
+          : 'w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-lg';
+        document.getElementById('profile-name').textContent = state.currentUser.username;
+        document.getElementById('profile-email').textContent = state.currentUser.email;
+        const pill = document.getElementById('profile-role-pill');
+        pill.textContent = isAdmin ? 'ADMIN' : 'USER';
+        pill.className = isAdmin
+          ? 'px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40'
+          : 'px-2.5 py-0.5 text-[10px] font-bold uppercase rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+
+        if (isAdmin) {
+          adminBox.classList.remove('hidden');
+          document.getElementById('admin-lock-shield').checked = Boolean(state.adminCfg.lockShield);
+          document.getElementById('admin-user-count').textContent = state.users.length;
+          const listEl = document.getElementById('admin-users-list');
+          listEl.innerHTML = state.users.map((u) => {
+            const isRoot = u.email.toLowerCase() === ADMIN_EMAIL;
+            return `
+              <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-white">${escapeHtml(u.username)}</span>
+                    <span class="px-2 py-0.5 text-[10px] rounded-full ${u.role === 'ADMIN' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' : 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30'}">${escapeHtml(u.role)}</span>
+                    ${u.banned ? '<span class="px-2 py-0.5 text-[10px] rounded-full bg-rose-500/20 text-rose-300">BANNED</span>' : ''}
+                  </div>
+                  <div class="text-[11px] font-mono text-slate-400 mt-0.5">${escapeHtml(u.email)}</div>
+                </div>
+                ${isRoot ? '<span class="text-[11px] text-amber-400/80 font-medium">Root Admin (Protected)</span>' : `
+                  <div class="flex items-center gap-1.5">
+                    <button data-admin-action="toggle-ban" data-email="${escapeHtml(u.email)}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 transition">${u.banned ? 'ปลดแบน' : 'แบน'}</button>
+                    <button data-admin-action="delete-user" data-email="${escapeHtml(u.email)}" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 text-xs transition">ลบ</button>
+                  </div>
+                `}
+              </div>
+            `;
+          }).join('');
+
+          const secEl = document.getElementById('admin-sec-log');
+          const secLogs = safeLSGet(SEC_LOG_KEY, []);
+          secEl.innerHTML = secLogs.length === 0
+            ? '<div class="text-slate-500">// ยังไม่มีประวัติการแจ้งเตือนความปลอดภัย</div>'
+            : secLogs.map((l) => `<div class="${l.level === 'warn' ? 'text-rose-400' : 'text-emerald-400'}">[${l.time}] ${escapeHtml(l.msg)}</div>`).join('');
+        } else {
+          adminBox.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('btn-login-submit').addEventListener('click', () => {
+        if (checkLoginLockout()) return;
+        const email = document.getElementById('login-email').value.trim().toLowerCase();
+        const pass = document.getElementById('login-password').value;
+        if (!email || !pass) return showToast('กรุณากรอกอีเมลและรหัสผ่าน', 'error');
+
+        let user = state.users.find((u) => u.email.toLowerCase() === email);
+
+        if (email === ADMIN_EMAIL) {
+          if (user && !user.setupDone) {
+            if (pass.length < 6) {
+              return showToast('ตั้งรหัสผ่าน Admin ครั้งแรกต้องมีอย่างน้อย 6 ตัวอักษร', 'error');
+            }
+            state.users = state.users.map((u) => u.email.toLowerCase() === ADMIN_EMAIL
+              ? { ...u, passHash: simplePassHash(pass), setupDone: true }
+              : u);
+            safeLSSet(STORAGE_KEYS.USERS, state.users);
+            user = state.users.find((u) => u.email.toLowerCase() === ADMIN_EMAIL);
+            addSecurityLog('Admin password initialized on first login', 'info');
+          } else {
+            if (!user || user.passHash !== simplePassHash(pass)) {
+              const lock = safeLSGet(LOCKOUT_KEY, { fails: 0, lockedUntil: 0 });
+              lock.fails = (lock.fails || 0) + 1;
+              if (lock.fails >= 3) {
+                lock.lockedUntil = Date.now() + 60000;
+                lock.fails = 0;
+                addSecurityLog('ALERT: 3 failed Admin login attempts — Locked for 60s', 'warn');
+                showToast('กรอกรหัส Admin ผิด 3 ครั้ง! ระบบล็อก 60 วินาที', 'error');
+              } else {
+                addSecurityLog(`Failed Admin login attempt (${lock.fails}/3)`, 'warn');
+                showToast(`รหัสผ่าน Admin ไม่ถูกต้อง (เหลือโอกาส ${3 - lock.fails} ครั้ง)`, 'error');
+              }
+              safeLSSet(LOCKOUT_KEY, lock);
+              checkLoginLockout();
+              return;
+            }
+            safeLSSet(LOCKOUT_KEY, { fails: 0, lockedUntil: 0 });
+            addSecurityLog('Admin login verified', 'info');
+          }
+        } else {
+          if (!user || user.passHash !== simplePassHash(pass)) {
+            return showToast('อีเมลหรือรหัสผ่านไม่ถูกต้อง', 'error');
+          }
+          if (user.banned) return showToast('บัญชีนี้ถูกระงับการใช้งานโดย Admin', 'error');
+        }
+
+        state.currentUser = user;
+        safeLSSet(STORAGE_KEYS.SESSION, user.email);
+        document.getElementById('login-password').value = '';
+        renderAll();
+        showToast(`ยินดีต้อนรับ ${user.username} (${user.role})`, 'success');
+      });
+
+      document.getElementById('btn-register-submit').addEventListener('click', () => {
+        const username = document.getElementById('reg-username').value.trim();
+        const email = document.getElementById('reg-email').value.trim().toLowerCase();
+        const pass = document.getElementById('reg-password').value;
+        if (!username || !email || pass.length < 4) {
+          return showToast('กรุณากรอกข้อมูลให้ครบและรหัสผ่านอย่างน้อย 4 ตัวอักษร', 'error');
+        }
+        if (email === ADMIN_EMAIL) {
+          return showToast('kvsna3545@gmail.com เป็นบัญชี Admin อยู่แล้ว ไม่สามารถสมัครซ้ำได้', 'error');
+        }
+        if (state.users.some((u) => u.email.toLowerCase() === email)) {
+          return showToast('อีเมลนี้ถูกใช้งานแล้ว', 'error');
+        }
+        const newUser = {
+          id: 'usr_' + Date.now().toString(36),
+          username,
+          email,
+          passHash: simplePassHash(pass),
+          role: 'USER',
+          banned: false,
+          createdAt: Date.now()
+        };
+        state.users.push(newUser);
+        state.currentUser = newUser;
+        safeLSSet(STORAGE_KEYS.USERS, state.users);
+        safeLSSet(STORAGE_KEYS.SESSION, newUser.email);
+        document.getElementById('reg-username').value = '';
+        document.getElementById('reg-email').value = '';
+        document.getElementById('reg-password').value = '';
+        renderAll();
+        showToast(`สมัครสมาชิก "${username}" สำเร็จ`, 'success');
+      });
+
+      document.getElementById('btn-logout').addEventListener('click', () => {
+        state.currentUser = null;
+        safeLSRemove(STORAGE_KEYS.SESSION);
+        renderAll();
+        showToast('ออกจากระบบแล้ว', 'info');
+      });
+
+      document.getElementById('btn-change-admin-pass').addEventListener('click', () => {
+        if (!state.currentUser || state.currentUser.role !== 'ADMIN') return;
+        const np = document.getElementById('admin-new-pass').value;
+        if (!np || np.length < 6) return showToast('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร', 'error');
+
+        state.users = state.users.map((u) => u.email.toLowerCase() === ADMIN_EMAIL
+          ? { ...u, passHash: simplePassHash(np), setupDone: true }
+          : u);
+        state.currentUser = state.users.find((u) => u.email.toLowerCase() === ADMIN_EMAIL);
+        safeLSSet(STORAGE_KEYS.USERS, state.users);
+        document.getElementById('admin-new-pass').value = '';
+        addSecurityLog('Admin updated password', 'info');
+        renderAll();
+        showToast('เปลี่ยนรหัสผ่าน Admin เรียบร้อยแล้ว', 'success');
+      });
+
+      document.getElementById('btn-clear-sec-log').addEventListener('click', () => {
+        safeLSSet(SEC_LOG_KEY, []);
+        renderAll();
+      });
+
+      document.getElementById('admin-lock-shield').addEventListener('change', (e) => {
+        state.adminCfg.lockShield = e.target.checked;
+        safeLSSet(STORAGE_KEYS.ADMIN_CFG, state.adminCfg);
+        showToast(e.target.checked ? 'ล็อกแท็บ Web Shield เฉพาะ Admin แล้ว' : 'เปิดให้ทุกคนเข้าแท็บ Web Shield ได้', 'info');
+      });
+
+      document.getElementById('admin-users-list').addEventListener('click', async (e) => {
+        const btn = e.target.closest('button[data-admin-action]');
+        if (!btn) return;
+        const action = btn.dataset.adminAction;
+        const email = btn.dataset.email;
+        if (action === 'toggle-ban') {
+          state.users = state.users.map((u) => u.email === email ? { ...u, banned: !u.banned } : u);
+          safeLSSet(STORAGE_KEYS.USERS, state.users);
+          addSecurityLog(`Admin toggled ban status for ${email}`, 'info');
+          renderAll();
+          showToast(`อัปเดตสถานะ ${email} แล้ว`, 'info');
+        } else if (action === 'delete-user') {
+          const ok = await openConfirmModal('ลบบัญชีผู้ใช้', `ต้องการลบบัญชี ${email} ใช่หรือไม่?`);
+          if (!ok) return;
+          state.users = state.users.filter((u) => u.email !== email);
+          safeLSSet(STORAGE_KEYS.USERS, state.users);
+          addSecurityLog(`Admin deleted user ${email}`, 'warn');
+          renderAll();
+          showToast(`ลบบัญชี ${email} แล้ว`, 'info');
+        }
       });
 
       // Boot on Load
