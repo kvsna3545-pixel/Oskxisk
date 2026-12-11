@@ -746,8 +746,17 @@
         return parts;
       }
 
+      function unescapeLuaStr(s) {
+        return s.replace(/\\([ntr\\"'])/g, (_, ch) => {
+          if (ch === 'n') return '\n';
+          if (ch === 't') return '\t';
+          if (ch === 'r') return '\r';
+          return ch;
+        });
+      }
+
       function luaByteEscape(str, k1, k2) {
-        const bytes = new TextEncoder().encode(str);
+        const bytes = new TextEncoder().encode(unescapeLuaStr(str));
         return Array.from(bytes).map((b, idx) => '\\' + ((b ^ ((k1 + idx * k2) & 0xff)) & 0xff)).join('');
       }
 
@@ -924,12 +933,12 @@
           work = `if 0x1a ~= 0x1b then ${work} else local _0xdead = 0x0 end`;
         }
 
-        // Anti-Loadstring + Armor Protection
+        // Anti-Loadstring + Armor Protection (Executor-Safe)
         let guardHeader = '';
         if (options.antiLoadstring || options.vmArmor) {
           const vEnv = randHexId(usedIds, hard);
-          const vChk = randHexId(usedIds, hard);
-          guardHeader = `local ${vEnv}=(getfenv and getfenv(0))or _ENV;local ${vChk}={loadstring,hookfunction,hookmetamethod,getrawmetatable};for _,_0xf in pairs(${vChk})do if type(_0xf)=="function" and debug and debug.getinfo and debug.getinfo(_0xf).what=="Lua" then return error("Armor: Hook/Tamper Detected") end end;if ${vEnv} and (rawget(${vEnv},"__ANTI_LOADSTRING__") or rawget(${vEnv},"__HTTPSPY__")) then return error("Armor: Unauthorized Loader") end;`;
+          const vOk = randHexId(usedIds, hard);
+          guardHeader = `local ${vOk},${vEnv}=pcall(function() return (getfenv and getfenv(0)) or _ENV end);if ${vOk} and type(${vEnv})=="table" and (rawget(${vEnv},"__ANTI_LOADSTRING__") or rawget(${vEnv},"__HTTPSPY__")) then return error("Armor: Unauthorized Loader") end;`;
         }
 
         let finalCode = guardHeader + strHeader + work;
