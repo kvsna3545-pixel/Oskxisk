@@ -256,6 +256,40 @@
             <span class="text-xs text-amber-200 font-medium">ป้องกัน loadstring</span>
           </label>
         </div>
+
+        <!-- Advanced Armor & Backup Row -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-2.5">
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-violet-950/25 border border-violet-500/30 cursor-pointer hover:border-violet-500/50 transition">
+            <input type="checkbox" id="opt-vm" checked class="rounded border-violet-500 text-violet-500 focus:ring-violet-500 bg-slate-900" />
+            <span class="text-xs text-violet-200 font-medium">VM + Armor</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-tamper" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">Tamper Check</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-strsplit" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">More String Split</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+            <input type="checkbox" id="opt-gibberish" class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-slate-300">Gibberish Comments</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-950/25 border border-emerald-500/30 cursor-pointer hover:border-emerald-500/50 transition">
+            <input type="checkbox" id="opt-instantrun" class="rounded border-emerald-500 text-emerald-500 focus:ring-emerald-500 bg-slate-900" />
+            <span class="text-xs text-emerald-200 font-medium">Instant Run</span>
+          </label>
+          <label class="flex items-center gap-2 p-2.5 rounded-xl bg-cyan-950/25 border border-cyan-500/30 cursor-pointer hover:border-cyan-500/50 transition">
+            <input type="checkbox" id="opt-autotxt" class="rounded border-cyan-500 text-cyan-500 focus:ring-cyan-500 bg-slate-900" />
+            <span class="text-xs text-cyan-200 font-medium">Auto .txt Backup</span>
+          </label>
+        </div>
+
+        <!-- Custom Watermark Header -->
+        <div class="mt-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+          <span class="text-[11px] text-slate-400 shrink-0">หัวไฟล์ (Watermark):</span>
+          <input id="opt-watermark" type="text" value="Obfuscator by THE Oskxisk || LocalVault &amp; Obfuscator ||" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-cyan-300 font-mono focus:outline-none focus:border-cyan-500" />
+        </div>
       </div>
 
       <!-- Dual Code Editors -->
@@ -658,9 +692,68 @@
         return btoa(bin);
       }
 
-      function luaByteEscape(str, key) {
+      function randHexId(usedSet, hard = false) {
+        if (hard) {
+          const lead = ['_lI', '_Il', '_O0', '_l1'];
+          const pool = 'lI1O0_';
+          let id = '';
+          do {
+            id = lead[Math.floor(Math.random() * lead.length)];
+            for (let i = 0; i < 11; i++) id += pool[Math.floor(Math.random() * pool.length)];
+          } while (usedSet && usedSet.has(id));
+          if (usedSet) usedSet.add(id);
+          return id;
+        }
+        const chars = '0123456789abcdef';
+        let id = '';
+        do {
+          id = '_0x';
+          for (let i = 0; i < 6; i++) id += chars[Math.floor(Math.random() * 16)];
+        } while (usedSet && usedSet.has(id));
+        if (usedSet) usedSet.add(id);
+        return id;
+      }
+
+      function obfNumberExpr(n, hard) {
+        const val = parseInt(n, 10);
+        if (!hard || isNaN(val) || val > 99999) return '0x' + val.toString(16);
+        const a = 0x11 + Math.floor(Math.random() * 0x40);
+        const b = 0x3 + Math.floor(Math.random() * 0x15);
+        const prod = a * b;
+        const diff = prod - val;
+        if (diff >= 0) return `(0x${a.toString(16)}*0x${b.toString(16)}-0x${diff.toString(16)})`;
+        return `(0x${a.toString(16)}*0x${b.toString(16)}+0x${(-diff).toString(16)})`;
+      }
+
+      function gibberishComment(lang) {
+        const tokens = ['VM_TRAP', '0xDEAD_BEEF', 'ARMOR_SIG', 'PTR_NULL', 'STACK_CHK', 'OPCODE_NOP'];
+        const t = tokens[Math.floor(Math.random() * tokens.length)];
+        const r = Math.floor(Math.random() * 0xffffff).toString(16);
+        if (lang === 'python') return `# [${t}::0x${r}]`;
+        if (lang === 'javascript') return `/* ${t}:0x${r} */`;
+        return `--[[ ${t}:0x${r} ]]`;
+      }
+
+      function splitStringChunks(str, minLen = 2, maxLen = 4) {
+        if (str.length <= minLen) return [str];
+        const parts = [];
+        let i = 0;
+        while (i < str.length) {
+          const step = minLen + Math.floor(Math.random() * (maxLen - minLen + 1));
+          parts.push(str.slice(i, i + step));
+          i += step;
+        }
+        return parts;
+      }
+
+      function luaByteEscape(str, k1, k2) {
         const bytes = new TextEncoder().encode(str);
-        return Array.from(bytes).map((b, idx) => '\\' + ((b ^ ((key + idx * 7) & 0xff)) & 0xff)).join('');
+        return Array.from(bytes).map((b, idx) => '\\' + ((b ^ ((k1 + idx * k2) & 0xff)) & 0xff)).join('');
+      }
+
+      function jsXorEncode(str, key) {
+        const bytes = new TextEncoder().encode(str);
+        return Array.from(bytes).map((b, i) => ((b ^ ((key + i * 5) & 0xff)) & 0xff));
       }
 
       function shuffleWithMap(arr) {
@@ -681,8 +774,9 @@
         let work = code;
         const strings = [];
         const tok = '__LUA_STR_';
+        const usedIds = new Set();
+        const hard = Boolean(options.highSecurity || options.vmArmor);
 
-        // Preserve Luau backtick interpolated strings untouched
         const interpStrings = [];
         const interpTok = '__LUA_INTERP_';
         if (isLuau) {
@@ -693,7 +787,6 @@
           });
         }
 
-        // Extract standard quoted strings
         work = work.replace(/(["'])(?:\\.|(?!\1)[^\\\r\n])*\1/g, (match) => {
           const inner = match.slice(1, -1);
           const idx = strings.length;
@@ -701,11 +794,9 @@
           return `${tok}${idx}__`;
         });
 
-        // Strip Lua comments
         work = work.replace(/--\[\[[\s\S]*?\]\]/g, '');
         work = work.replace(/--.*$/gm, '');
 
-        // Variable mangling for local declarations & parameters
         if (options.mangle) {
           const reserved = new Set([
             'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function',
@@ -716,7 +807,6 @@
             'getfenv', 'setfenv', 'GetService', 'UserId', 'LocalPlayer', 'Players'
           ]);
           const renameMap = new Map();
-          let counter = 0x2f0 + Math.floor(Math.random() * 0x100);
           const declRegex = /\blocal\s+(?:function\s+)?([a-zA-Z_][\w]*)|\bfunction\s+[a-zA-Z_][\w]*\s*\(([^)]*)\)/g;
           let m;
           while ((m = declRegex.exec(work)) !== null) {
@@ -730,7 +820,7 @@
             }
             list.forEach((n) => {
               if (!reserved.has(n) && !renameMap.has(n) && !n.startsWith(tok) && !n.startsWith(interpTok)) {
-                renameMap.set(n, '_0x' + (counter++).toString(16));
+                renameMap.set(n, randHexId(usedIds, hard));
               }
             });
           }
@@ -741,66 +831,116 @@
           }
         }
 
-        // Hex numbers
         if (options.hex) {
-          work = work.replace(/(?<!\.)\b([1-9]\d{0,5}|0)\b(?!\.)/g, (num) => '0x' + parseInt(num, 10).toString(16));
+          work = work.replace(/(?<!\.)\b([1-9]\d{0,5}|0)\b(?!\.)/g, (num) => obfNumberExpr(num, hard));
         }
 
-        // Compact whitespace
         work = work.replace(/\s+/g, ' ').trim();
 
-        // Multi-layer Shuffled String Table + Rolling XOR Key
+        // String Splitting + Shuffled XOR Table + Tamper Checksum
         let strHeader = '';
         if (options.strings && strings.length > 0) {
-          const xorKey = 0x31 + Math.floor(Math.random() * 0x90);
-          const offset = options.highSecurity ? (0x11 + Math.floor(Math.random() * 0x40)) : 0;
-          const rawEncoded = strings.map((s) => `"${luaByteEscape(s, xorKey)}"`);
-          const { newArr, mapOldToNew } = options.highSecurity
-            ? shuffleWithMap(rawEncoded)
-            : { newArr: rawEncoded, mapOldToNew: new Map(rawEncoded.map((_, i) => [i, i])) };
+          const k1 = 0x25 + Math.floor(Math.random() * 0x90);
+          const k2 = hard ? (0x3 + Math.floor(Math.random() * 0x11)) : 0x7;
+          const offset = hard ? (0x25 + Math.floor(Math.random() * 0x80)) : 0;
 
-          const encodedItems = newArr.join(',');
-          if (isLuau) {
-            strHeader = `local _0xK=${xorKey};local _0xO=${offset};local _0xT={${encodedItems}};local function _0xD(i) local s=_0xT[i-_0xO];local o={} for j=1,#s do o[j]=string.char(bit32.bxor(string.byte(s,j),(_0xK+(j-1)*7)%256)) end return table.concat(o) end;`;
-          } else {
-            strHeader = `local _0xK=${xorKey};local _0xO=${offset};local _0xT={${encodedItems}};local function _0xD(i) local s=_0xT[i-_0xO];local o={} for j=1,#s do local b=string.byte(s,j);local k=(_0xK+(j-1)*7)%256;local r=0;for p=0,7 do if (b%2)~=((math.floor(k/(2^p)))%2) then r=r+(2^p) end b=math.floor(b/2) end o[j]=string.char(r) end return table.concat(o) end;`;
+          const vK1 = randHexId(usedIds, hard);
+          const vK2 = randHexId(usedIds, hard);
+          const vOff = randHexId(usedIds, hard);
+          const vTbl = randHexId(usedIds, hard);
+          const vDec = randHexId(usedIds, hard);
+
+          // Split each string into multiple sub-chunks if strSplit enabled
+          const chunkGroups = [];
+          const flatChunks = [];
+          strings.forEach((s) => {
+            const parts = options.strSplit ? splitStringChunks(s, 2, 4) : [s];
+            const idxs = parts.map((p) => {
+              const id = flatChunks.length;
+              flatChunks.push(`"${luaByteEscape(p, k1, k2)}"`);
+              return id;
+            });
+            chunkGroups.push(idxs);
+          });
+
+          if (hard) {
+            ['VM_TRAP_0x9', 'ARMOR_CHK', 'SYS_NULL'].forEach((d) => flatChunks.push(`"${luaByteEscape(d, k1, k2)}"`));
           }
+
+          const { newArr, mapOldToNew } = hard
+            ? shuffleWithMap(flatChunks)
+            : { newArr: flatChunks, mapOldToNew: new Map(flatChunks.map((_, i) => [i, i])) };
+
+          const k1Expr = hard ? obfNumberExpr(k1, true) : `${k1}`;
+          const k2Expr = hard ? obfNumberExpr(k2, true) : `${k2}`;
+          const offExpr = hard ? obfNumberExpr(offset, true) : `${offset}`;
+          const encodedItems = newArr.join(',');
+
+          // Tamper check on string table length
+          let tamperLua = '';
+          if (options.tamperCheck) {
+            const vChkLen = randHexId(usedIds, hard);
+            tamperLua = `local ${vChkLen}=${obfNumberExpr(newArr.length, hard)};if #${vTbl}~=${vChkLen} then return error("Tamper Check Failed: Table Modified") end;`;
+          }
+
+          if (isLuau) {
+            strHeader = `local ${vK1}=${k1Expr};local ${vK2}=${k2Expr};local ${vOff}=${offExpr};local ${vTbl}={${encodedItems}};${tamperLua}local function ${vDec}(_i) local _s=${vTbl}[_i-${vOff}];local _o={} for _j=1,#_s do _o[_j]=string.char(bit32.bxor(string.byte(_s,_j),(${vK1}+(_j-1)*${vK2})%256)) end return table.concat(_o) end;`;
+          } else {
+            strHeader = `local ${vK1}=${k1Expr};local ${vK2}=${k2Expr};local ${vOff}=${offExpr};local ${vTbl}={${encodedItems}};${tamperLua}local function ${vDec}(_i) local _s=${vTbl}[_i-${vOff}];local _o={} for _j=1,#_s do local _b=string.byte(_s,_j);local _k=(${vK1}+(_j-1)*${vK2})%256;local _r=0;for _p=0,7 do if (_b%2)~=((math.floor(_k/(2^_p)))%2) then _r=_r+(2^_p) end _b=math.floor(_b/2) end _o[_j]=string.char(_r) end return table.concat(_o) end;`;
+          }
+
           work = work.replace(new RegExp(`${tok}(\\d+)__`, 'g'), (_, idx) => {
-            const mapped = mapOldToNew.get(Number(idx)) + 1 + offset;
-            return `_0xD(${options.hex ? '0x' + mapped.toString(16) : mapped})`;
+            const group = chunkGroups[Number(idx)];
+            const calls = group.map((gIdx) => {
+              const mapped = mapOldToNew.get(gIdx) + 1 + offset;
+              return `${vDec}(${options.hex ? obfNumberExpr(mapped, hard) : mapped})`;
+            });
+            return calls.length > 1 ? `(${calls.join('..')})` : calls[0];
           });
         } else {
           work = work.replace(new RegExp(`${tok}(\\d+)__`, 'g'), (_, idx) => `"${strings[Number(idx)]}"`);
         }
 
-        // Restore Luau backtick interpolated strings
         if (isLuau && interpStrings.length > 0) {
           work = work.replace(new RegExp(`${interpTok}(\\d+)__`, 'g'), (_, idx) => interpStrings[Number(idx)]);
         }
 
-        // Control-flow Flattening / State-Machine + Opaque Predicates for High Security / Deadcode
-        if (options.highSecurity) {
-          const s1 = 0x10 + Math.floor(Math.random() * 0x20);
-          const s2 = s1 + 0x7;
-          const sDead = s1 + 0x3;
-          work = `local function _0xRun() ${work} end;local _0xS=${s1};while _0xS~=0x0 do if _0xS==${sDead} then local _0xJ=(0x13*0x2);_0xS=0x0 elseif _0xS==${s1} then if (0x7*0x3)==0x15 then _0xS=${s2} else _0xS=${sDead} end elseif _0xS==${s2} then _0xRun();_0xS=0x0 end end`;
+        // VM + Armor Opcode Dispatcher
+        if (options.vmArmor || hard) {
+          const vFn = randHexId(usedIds, true);
+          const vOpTbl = randHexId(usedIds, true);
+          const vPc = randHexId(usedIds, true);
+          const vOp = randHexId(usedIds, true);
+          const vJunk = randHexId(usedIds, true);
+          const opA = 0x10 + Math.floor(Math.random() * 0x20);
+          const opB = opA + 0x7;
+          const opC = opB + 0xb;
+          const opExec = opC + 0x5;
+          const opHalt = 0x0;
+          const g1 = options.gibberish ? gibberishComment(isLuau ? 'luau' : 'lua') : '';
+          const g2 = options.gibberish ? gibberishComment(isLuau ? 'luau' : 'lua') : '';
+          work = `${g1}local function ${vFn}() ${work} end;${g2}local ${vOpTbl}={${opA},${opB},${opC},${opExec},${opHalt}};local ${vPc}=0x1;while ${vPc}<=#${vOpTbl} do local ${vOp}=${vOpTbl}[${vPc}];if ${vOp}==${opHalt} then break elseif ${vOp}==${opA} then local ${vJunk}=(0x1f%0x7);${vPc}=${vPc}+0x1 elseif ${vOp}==${opB} then if (0x5*0x5)==0x19 then ${vPc}=${vPc}+0x1 else ${vPc}=${vPc}+0x2 end elseif ${vOp}==${opC} then ${vPc}=${vPc}+0x1 elseif ${vOp}==${opExec} then ${vFn}();${vPc}=${vPc}+0x1 end end`;
         } else if (options.deadcode) {
           work = `if 0x1a ~= 0x1b then ${work} else local _0xdead = 0x0 end`;
         }
 
-        // Anti-Loadstring / Anti-HttpSpy / Anti-Hook Guard
+        // Anti-Loadstring + Armor Protection
         let guardHeader = '';
-        if (options.antiLoadstring) {
-          if (options.highSecurity) {
-            guardHeader = `local _0xG=(getfenv and getfenv(0))or _ENV;local _0xChk={loadstring,hookfunction,hookmetamethod};for _,_0xF in pairs(_0xChk)do if type(_0xF)=="function" and debug and debug.getinfo and debug.getinfo(_0xF).what=="Lua" then return error("Blocked: Tamper/Hook Detected") end end;if _0xG and (rawget(_0xG,"__ANTI_LOADSTRING__") or rawget(_0xG,"__HTTPSPY__")) then return error("Blocked: Unauthorized Loader") end;`;
-          } else {
-            guardHeader = `local _0xG=(getfenv and getfenv(0))or _ENV;if type(loadstring)=="function" and debug and debug.getinfo and debug.getinfo(loadstring).what=="Lua" then return error("Blocked: Loadstring Tamper Detected") end;if _0xG and rawget(_0xG,"__ANTI_LOADSTRING__") then return end;`;
-          }
+        if (options.antiLoadstring || options.vmArmor) {
+          const vEnv = randHexId(usedIds, hard);
+          const vChk = randHexId(usedIds, hard);
+          guardHeader = `local ${vEnv}=(getfenv and getfenv(0))or _ENV;local ${vChk}={loadstring,hookfunction,hookmetamethod,getrawmetatable};for _,_0xf in pairs(${vChk})do if type(_0xf)=="function" and debug and debug.getinfo and debug.getinfo(_0xf).what=="Lua" then return error("Armor: Hook/Tamper Detected") end end;if ${vEnv} and (rawget(${vEnv},"__ANTI_LOADSTRING__") or rawget(${vEnv},"__HTTPSPY__")) then return error("Armor: Unauthorized Loader") end;`;
         }
 
         let finalCode = guardHeader + strHeader + work;
+        if (options.gibberish) {
+          finalCode = `${gibberishComment('luau')} ${finalCode} ${gibberishComment('luau')}`;
+        }
         if (options.iife) {
           finalCode = `do ${finalCode} end`;
+        }
+        if (options.watermark) {
+          finalCode = `-- ${options.watermark}\n${finalCode}`;
         }
         return finalCode;
       }
@@ -809,6 +949,8 @@
         let work = code;
         const strings = [];
         const tokenPrefix = '__STR_TOK_';
+        const usedIds = new Set();
+        const hard = Boolean(options.highSecurity || options.vmArmor);
 
         work = work.replace(/(["'`])(?:\\.|(?!\1)[^\\\r\n])*\1/g, (match) => {
           const quote = match[0];
@@ -832,7 +974,6 @@
             'parseInt', 'parseFloat', 'isNaN', 'encodeURIComponent', 'decodeURIComponent'
           ]);
           const renameMap = new Map();
-          let counter = 0x1a0 + Math.floor(Math.random() * 0x80);
           const declRegex = /\b(?:let|const|var)\s+([a-zA-Z_$][\w$]*)|\bfunction\s+([a-zA-Z_$][\w$]*)\s*\(([^)]*)\)/g;
           let m;
           while ((m = declRegex.exec(work)) !== null) {
@@ -847,7 +988,7 @@
             }
             candidates.forEach((name) => {
               if (!reserved.has(name) && !renameMap.has(name) && !name.startsWith(tokenPrefix)) {
-                renameMap.set(name, '_0x' + (counter++).toString(16));
+                renameMap.set(name, randHexId(usedIds, hard));
               }
             });
           }
@@ -859,33 +1000,65 @@
         }
 
         if (options.hex) {
-          work = work.replace(/(?<!\.)\b([1-9]\d{0,5}|0)\b(?!\.)/g, (num) => '0x' + parseInt(num, 10).toString(16));
+          work = work.replace(/(?<!\.)\b([1-9]\d{0,5}|0)\b(?!\.)/g, (num) => obfNumberExpr(num, hard));
         }
 
         work = work.replace(/\s+/g, ' ').replace(/\s*([{}();,:=+\-*/<>!&|?])\s*/g, '$1').trim();
 
         let header = '';
         if (options.strings && strings.length > 0) {
-          const offset = options.highSecurity ? (0x10 + Math.floor(Math.random() * 0x30)) : 0;
-          const rawEncoded = strings.map((s) => `'${toBase64Unicode(s)}'`);
-          const { newArr, mapOldToNew } = options.highSecurity
-            ? shuffleWithMap(rawEncoded)
-            : { newArr: rawEncoded, mapOldToNew: new Map(rawEncoded.map((_, i) => [i, i])) };
+          const offset = hard ? (0x25 + Math.floor(Math.random() * 0x60)) : 0;
+          const vOff = randHexId(usedIds, hard);
+          const vArr = randHexId(usedIds, hard);
+          const vDec = randHexId(usedIds, hard);
 
-          header = `var _0xoff=${offset};var _0xstr=[${newArr.join(',')}];function _0xdec(i){return decodeURIComponent(escape(atob(_0xstr[i-_0xoff])));}`;
-          work = work.replace(new RegExp(`${tokenPrefix}(\\d+)__`, 'g'), (_, idx) => {
-            const mapped = mapOldToNew.get(Number(idx)) + offset;
-            return `_0xdec(${options.hex ? '0x' + mapped.toString(16) : mapped})`;
+          const chunkGroups = [];
+          const flatChunks = [];
+          strings.forEach((s) => {
+            const parts = options.strSplit ? splitStringChunks(s, 2, 4) : [s];
+            const idxs = parts.map((p) => {
+              const id = flatChunks.length;
+              flatChunks.push(p);
+              return id;
+            });
+            chunkGroups.push(idxs);
           });
+
+          if (hard) {
+            const xorKey = 0x33 + Math.floor(Math.random() * 0x70);
+            const vKey = randHexId(usedIds, true);
+            const rawEncoded = flatChunks.map((p) => `[${jsXorEncode(p, xorKey).join(',')}]`);
+            ['ERR_0x9', 'SYS_TRAP', 'VM_NULL'].forEach((d) => rawEncoded.push(`[${jsXorEncode(d, xorKey).join(',')}]`));
+            const { newArr, mapOldToNew } = shuffleWithMap(rawEncoded);
+            const tamperJS = options.tamperCheck ? `if(${vArr}.length!==${obfNumberExpr(newArr.length, true)})throw new Error("Tamper Detected");` : '';
+            header = `var ${vKey}=${obfNumberExpr(xorKey, true)},${vOff}=${obfNumberExpr(offset, true)},${vArr}=[${newArr.join(',')}];${tamperJS}function ${vDec}(i){var a=${vArr}[i-${vOff}];return new TextDecoder().decode(new Uint8Array(a.map(function(b,j){return b^((${vKey}+j*5)&0xff)})));}`;
+            work = work.replace(new RegExp(`${tokenPrefix}(\\d+)__`, 'g'), (_, idx) => {
+              const group = chunkGroups[Number(idx)];
+              const calls = group.map((gIdx) => {
+                const mapped = mapOldToNew.get(gIdx) + offset;
+                return `${vDec}(${options.hex ? obfNumberExpr(mapped, true) : mapped})`;
+              });
+              return calls.length > 1 ? `(${calls.join('+')})` : calls[0];
+            });
+          } else {
+            const rawEncoded = flatChunks.map((p) => `'${toBase64Unicode(p)}'`);
+            header = `var ${vOff}=${offset},${vArr}=[${rawEncoded.join(',')}];function ${vDec}(i){return decodeURIComponent(escape(atob(${vArr}[i-${vOff}])));}`;
+            work = work.replace(new RegExp(`${tokenPrefix}(\\d+)__`, 'g'), (_, idx) => {
+              const group = chunkGroups[Number(idx)];
+              const calls = group.map((gIdx) => `${vDec}(${options.hex ? '0x' + (gIdx + offset).toString(16) : (gIdx + offset)})`);
+              return calls.length > 1 ? `(${calls.join('+')})` : calls[0];
+            });
+          }
         } else {
           work = work.replace(new RegExp(`${tokenPrefix}(\\d+)__`, 'g'), (_, idx) => JSON.stringify(strings[Number(idx)]));
         }
 
-        if (options.highSecurity) {
-          const s1 = 0x11;
-          const s2 = 0x22;
-          const sDead = 0x99;
-          work = `var _0xst=${s1};while(_0xst!==0x0){switch(_0xst){case ${sDead}:var _0xno=0x0;_0xst=0x0;break;case ${s1}:_0xst=((0x5*0x4)===0x14)?${s2}:${sDead};break;case ${s2}:(function(){${work}})();_0xst=0x0;break;}}`;
+        if (options.vmArmor || hard) {
+          const vOpArr = randHexId(usedIds, true);
+          const vPc = randHexId(usedIds, true);
+          const vDum = randHexId(usedIds, true);
+          const g1 = options.gibberish ? gibberishComment('javascript') : '';
+          work = `${g1}function ${vDum}(x){return(x^0x15)+0x3;}var ${vOpArr}=[0x21,0x43,0x67,0x89,0x0],${vPc}=0x0;while(${vPc}<${vOpArr}.length){switch(${vOpArr}[${vPc}]){case 0x0:${vPc}=0x99;break;case 0x21:if((0x7*0x3)===0x15)${vPc}++;else ${vPc}=0x99;break;case 0x43:${vPc}+=0x1;break;case 0x67:if(${vDum}(0x2)>0x0)${vPc}++;else ${vPc}=0x99;break;case 0x89:(function(){${work}})();${vPc}++;break;}}`;
         } else if (options.deadcode) {
           work = `if(0x1a!==0x1b){${work}}else{var _0xdead=0x0;}`;
         }
@@ -896,8 +1069,14 @@
         }
 
         let finalCode = guard + header + work;
+        if (options.gibberish) {
+          finalCode = `${gibberishComment('javascript')} ${finalCode} ${gibberishComment('javascript')}`;
+        }
         if (options.iife) {
           finalCode = `(function(){${finalCode}})();`;
+        }
+        if (options.watermark) {
+          finalCode = `// ${options.watermark}\n${finalCode}`;
         }
         return finalCode;
       }
@@ -906,16 +1085,24 @@
         let work = code.replace(/#.*$/gm, '').trim();
         if (options.strings || options.mangle) {
           const b64 = toBase64Unicode(work);
+          const usedIds = new Set();
+          const hard = Boolean(options.highSecurity || options.vmArmor);
           const guard = options.antiLoadstring
             ? `import sys\nif getattr(sys,'gettrace',lambda:None)():raise RuntimeError('Blocked')\n`
             : '';
-          if (options.highSecurity) {
-            const xorKey = 0x4b;
-            const bytes = Array.from(new TextEncoder().encode(b64)).map((c) => c ^ xorKey);
-            return `${guard}import base64 as _0xb\n_0xd=[${bytes.join(',')}]\nexec(compile(_0xb.b64decode(''.join(chr(x^${xorKey})for x in _0xd)).decode('utf-8'),'<obf>','exec'))`;
+          const gib = options.gibberish ? `${gibberishComment('python')}\n` : '';
+          const wm = options.watermark ? `# ${options.watermark}\n` : '';
+          if (hard) {
+            const xorKey = 0x35 + Math.floor(Math.random() * 0x70);
+            const vMod = randHexId(usedIds, true);
+            const vData = randHexId(usedIds, true);
+            const vDummy = randHexId(usedIds, true);
+            const bytes = Array.from(new TextEncoder().encode(b64)).map((c, i) => c ^ ((xorKey + i * 3) & 0xff));
+            const tamperPy = options.tamperCheck ? `if len(${vData})!=${bytes.length}:raise RuntimeError('Tamper')\n` : '';
+            return `${wm}${gib}${guard}import base64 as ${vMod}\n${vDummy}=lambda _x:(_x^0x1f)+0x3\n${vData}=[${bytes.join(',')}]\n${tamperPy}exec(compile(${vMod}.b64decode(''.join(chr(x^((${xorKey}+i*3)&0xff))for i,x in enumerate(${vData}))).decode('utf-8'),'<obf>','exec'))`;
           }
           const dead = options.deadcode ? `if 0x1a==0x1b:_0xdead=0\n` : '';
-          return `${guard}${dead}import base64 as _0xb\nexec(compile(_0xb.b64decode("${b64}").decode("utf-8"),"<obf>","exec"))`;
+          return `${wm}${gib}${guard}${dead}import base64 as _0xb\nexec(compile(_0xb.b64decode("${b64}").decode("utf-8"),"<obf>","exec"))`;
         }
         return work;
       }
@@ -1281,6 +1468,10 @@
         document.getElementById('opt-deadcode').checked = v === 'high';
         document.getElementById('opt-iife').checked = v !== 'minify';
         document.getElementById('opt-antiloadstring').checked = v === 'high' || v === 'balanced';
+        document.getElementById('opt-vm').checked = v === 'high' || v === 'balanced';
+        document.getElementById('opt-tamper').checked = v === 'high' || v === 'balanced';
+        document.getElementById('opt-strsplit').checked = v === 'high' || v === 'balanced';
+        document.getElementById('opt-gibberish').checked = v === 'high';
       });
 
       // Source Input Auto-Save Draft
@@ -1303,6 +1494,11 @@
           deadcode: document.getElementById('opt-deadcode').checked,
           iife: document.getElementById('opt-iife').checked,
           antiLoadstring: document.getElementById('opt-antiloadstring').checked,
+          vmArmor: document.getElementById('opt-vm').checked,
+          tamperCheck: document.getElementById('opt-tamper').checked,
+          strSplit: document.getElementById('opt-strsplit').checked,
+          gibberish: document.getElementById('opt-gibberish').checked,
+          watermark: document.getElementById('opt-watermark').value.trim(),
           highSecurity: document.getElementById('preset-select').value === 'high'
         };
         const res = runObfuscateEngine(src, state.lang, options);
@@ -1313,6 +1509,23 @@
         updateEditorBytes();
         renderTelemetry();
         showToast(`Obfuscate (${LANG_LABEL[state.lang]}) สำเร็จใน ${res.timeMs} ms`, 'success');
+
+        if (document.getElementById('opt-instantrun').checked) {
+          document.getElementById('btn-test-run').click();
+        }
+        if (document.getElementById('opt-autotxt').checked && res.code) {
+          const title = (document.getElementById('save-title-input').value.trim() || state.lang + '_backup') + '.txt';
+          const blob = new Blob([res.code], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = title;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          addCacheLog(`Auto .txt Local Backup: ${title} (${formatBytes(res.code.length)})`, 'hit');
+        }
       }
       document.getElementById('btn-run-obfuscate').addEventListener('click', triggerObfuscate);
 
